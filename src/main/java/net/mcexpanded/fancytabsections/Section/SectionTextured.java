@@ -3,7 +3,7 @@ package net.mcexpanded.fancytabsections.Section;
 import net.mcexpanded.fancytabsections.creativetab.ConglomerateOfItems;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -21,7 +21,7 @@ public class SectionTextured extends AbstractSectionWithTitle<SectionTextured>
     @Override
     public void render(GuiGraphicsExtractor guiGraphics, Font font, int topLeftX, int topLeftY)
     {
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture,
+        guiGraphics.blit(GuiPipeline.TEXTURED, texture,
                 topLeftX + textureOffsetX, topLeftY + textureOffsetY,
                 0, 0,
                 horizontalSize, verticalSize,

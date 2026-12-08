@@ -69,10 +69,10 @@ public class FTSInternal
         {
             if (b)
                 Minecraft.getInstance().getSoundManager().play(
-                        SimpleSoundInstance.forUI(SoundEvents.BAMBOO_WOOD_BUTTON_CLICK_ON, 1f, 1F));
+                        SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.BAMBOO_WOOD_BUTTON_CLICK_ON), 1f, 1F));
             else
                 Minecraft.getInstance().getSoundManager().play(
-                        SimpleSoundInstance.forUI(SoundEvents.BAMBOO_WOOD_BUTTON_CLICK_OFF, 1f, 1F));
+                        SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.BAMBOO_WOOD_BUTTON_CLICK_OFF), 1f, 1F));
         }
     }
 

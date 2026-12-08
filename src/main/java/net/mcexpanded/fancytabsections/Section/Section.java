@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -166,8 +166,8 @@ public interface Section<T extends Section<T>>
 
         //render button texture with highlight if hovered
         if (((isHoveringAny && Minecraft.getInstance().hasShiftDown()) || mouseX >= tx0 && mouseX < tx1 && mouseY >= ty0 && mouseY < ty1) && screen.getMenu().getCarried().isEmpty())
-            graphics.blit(RenderPipelines.GUI_TEXTURED, FTSInternal.isCollapsed(section) ? BannerRenderer.COLLAPSED_BUTTON_HIGHLIGHT : BannerRenderer.EXPANDED_BUTTON_HIGHLIGHT, bx, by, 0, 0, 16, 16, 16, 16);
+            graphics.blit(GuiPipeline.TEXTURED, FTSInternal.isCollapsed(section) ? BannerRenderer.COLLAPSED_BUTTON_HIGHLIGHT : BannerRenderer.EXPANDED_BUTTON_HIGHLIGHT, bx, by, 0, 0, 16, 16, 16, 16);
         else
-            graphics.blit(RenderPipelines.GUI_TEXTURED, FTSInternal.isCollapsed(section) ? BannerRenderer.COLLAPSED_BUTTON : BannerRenderer.EXPANDED_BUTTON, bx, by, 0, 0, 16, 16, 16, 16);
+            graphics.blit(GuiPipeline.TEXTURED, FTSInternal.isCollapsed(section) ? BannerRenderer.COLLAPSED_BUTTON : BannerRenderer.EXPANDED_BUTTON, bx, by, 0, 0, 16, 16, 16, 16);
     }
 }

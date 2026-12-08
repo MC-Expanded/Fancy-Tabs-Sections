@@ -3,7 +3,7 @@ package net.mcexpanded.fancytabsections.Section;
 import net.mcexpanded.fancytabsections.creativetab.ConglomerateOfItems;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -26,7 +26,7 @@ public class SectionAnimatedTextured extends SectionTextured
         long currentTimeMs = System.currentTimeMillis();
         int currentFrame = (int) ((currentTimeMs / (long)frameTimeInMS) % frames);
 
-        guiGraphics.blit(RenderPipelines.GUI_TEXTURED,
+        guiGraphics.blit(GuiPipeline.TEXTURED,
                 texture, topLeftX, topLeftY,
                 0, currentFrame * verticalSize,
                 horizontalSize, verticalSize,

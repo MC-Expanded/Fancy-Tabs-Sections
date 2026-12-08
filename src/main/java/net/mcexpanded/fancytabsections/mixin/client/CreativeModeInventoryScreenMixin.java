@@ -37,8 +37,10 @@ public abstract class CreativeModeInventoryScreenMixin
     protected abstract void refreshCurrentTabContents(Collection<ItemStack> items);
 
     @Inject(method = "extractBackground", at = @At("TAIL"))
-    private void fts$renderBanners(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci)
+    private void fts$renderBanners(GuiGraphicsExtractor graphics, CallbackInfo ci)
     {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         CreativeModeInventoryScreen self = (CreativeModeInventoryScreen) (Object) this;
         Identifier tab = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(selectedTab);
 

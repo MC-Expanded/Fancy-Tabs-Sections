@@ -293,7 +293,7 @@ public abstract class AbstractSectionWithTitle<T extends AbstractSectionWithTitl
         }
         else
         {
-            int i1 = Mth.clamp(centerX, minX + i / 2, maxX - i / 2);
+            int i1 = Math.clamp(centerX, minX + i / 2, maxX - i / 2);
             guiGraphics.text(font, text.getVisualOrderText(), i1 - font.width(text.getVisualOrderText()) / 2, y, color, shadow);
         }
     }
@@ -321,7 +321,7 @@ public abstract class AbstractSectionWithTitle<T extends AbstractSectionWithTitl
         }
         else
         {
-            int i1 = Mth.clamp(minX, minX + i / 2, maxX - i / 2);
+            int i1 = Math.clamp(minX, minX + i / 2, maxX - i / 2);
             guiGraphics.text(font, text.getVisualOrderText(), i1 - font.width(text.getVisualOrderText()) / 2, y, color, shadow);
         }
     }

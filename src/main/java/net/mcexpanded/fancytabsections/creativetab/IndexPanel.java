@@ -6,7 +6,7 @@ import net.mcexpanded.fancytabsections.Section.Section;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -117,7 +117,7 @@ public final class IndexPanel
         if (animStart < 0) return -1f;
 
         long elapsed = System.currentTimeMillis() - animStart;
-        float t = Mth.clamp(elapsed / (float) ANIM_MS, 0f, 1f);
+        float t = Math.clamp(elapsed / (float) ANIM_MS, 0f, 1f);
         float inv = 1f - t;
         float eased = 1f - inv * inv * inv;
         float value = Mth.lerp(eased, animFrom, animTo);
@@ -141,7 +141,7 @@ public final class IndexPanel
         if (rows <= 0) return;
 
         animFrom = currentScrollOffs;
-        animTo = Mth.clamp(row / (float) rows, 0f, 1f);
+        animTo = Math.clamp(row / (float) rows, 0f, 1f);
         animStart = System.currentTimeMillis();
     }
 
@@ -152,7 +152,7 @@ public final class IndexPanel
         if (!FTSConfig.INDEX_EXPANDED.get() || sections.isEmpty()) return;
 
         int count = sections.size();
-        panelScroll = Mth.clamp(panelScroll, 0f, maxScroll(screen, count));
+        panelScroll = Math.clamp(panelScroll, 0f, maxScroll(screen, count));
 
         int px = panelX(screen);
         int py = panelY(screen);
@@ -188,7 +188,7 @@ public final class IndexPanel
             else
                 rl = INDEX_SLOT;
 
-            g.blit(RenderPipelines.GUI_TEXTURED, rl, ix - 3, iy - 3, 24, 24, 24, 24, 24, 24, 24, 24);
+            g.blit(GuiPipeline.TEXTURED, rl, ix - 3, iy - 3, 24, 24, 24, 24, 24, 24, 24, 24);
 
             if (hovered)
                 g.fill(
@@ -279,7 +279,7 @@ public final class IndexPanel
             return false;
         }
 
-        panelScroll = Mth.clamp((float) (panelScroll - scrollY * 20f), 0f, maxScroll(screen, count));
+        panelScroll = Math.clamp((float) (panelScroll - scrollY * 20f), 0f, maxScroll(screen, count));
         return true;
     }
 
@@ -290,7 +290,7 @@ public final class IndexPanel
         boolean hovered = mouseX >= tx && mouseX < tx + TOGGLE_SIZE && mouseY >= ty && mouseY < ty + TOGGLE_SIZE;
 
         Identifier texture = FTSConfig.INDEX_EXPANDED.get() ? TOGGLE_EXPANDED : TOGGLE_COLLAPSED;
-        g.blit(RenderPipelines.GUI_TEXTURED, texture, tx, ty, 0, 0, TOGGLE_SIZE, TOGGLE_SIZE, TOGGLE_SIZE, TOGGLE_SIZE);
+        g.blit(GuiPipeline.TEXTURED, texture, tx, ty, 0, 0, TOGGLE_SIZE, TOGGLE_SIZE, TOGGLE_SIZE, TOGGLE_SIZE);
         if (hovered)
         {
             g.fill(tx, ty, tx + TOGGLE_SIZE, ty + TOGGLE_SIZE, HOVER);

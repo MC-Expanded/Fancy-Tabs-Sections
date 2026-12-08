@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(targets = "net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen$CustomCreativeSlot")
 public abstract class CustomCreativeSlotMixin extends Slot
 {
-    public CustomCreativeSlotMixin() { super(null, 0, 0, 0); }
+    public CustomCreativeSlotMixin() { super(null, 0, 0, 0, Slot.Section.CONTAINER); }
 
     @Override
     public boolean isActive()
