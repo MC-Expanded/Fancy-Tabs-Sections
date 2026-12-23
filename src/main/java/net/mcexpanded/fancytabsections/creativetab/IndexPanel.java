@@ -47,6 +47,8 @@ public final class IndexPanel
     private static final int TOGGLE_TEXT_GAP = 3;
     private static final int TOGGLE_HIT_PAD = 3;
 
+    private static final int SCROLL_BUTTON_H = 6;
+
     private static final int HOVER = 0x60FFFFFF;
 
     private static final long ANIM_MS = 250;
@@ -150,7 +152,7 @@ public final class IndexPanel
 
     private static void jumpTo(CreativeModeInventoryScreen screen, Section<?> section, float currentScrollOffs)
     {
-        int row = FTSInternal.getRowForSection(section);
+        int row = FTSInternal.getFirstRowForSection(section);
         if (row == -1) return;
 
         int itemCount = screen.getMenu().items.size();
@@ -230,6 +232,12 @@ public final class IndexPanel
                         : title;
         }
 
+        //scroll buttons
+        if (canScroll(screen, count, true))
+            drawScrollButton(screen, g, count, true, mouseX, mouseY);
+        if (canScroll(screen, count, false))
+            drawScrollButton(screen, g, count, false, mouseX, mouseY);
+
         if (hoveredTitle != null)
         {
             g.setTooltipForNextFrame(hoveredTitle, mouseX, mouseY);
@@ -261,20 +269,35 @@ public final class IndexPanel
         int px = panelX(screen);
         int py = panelY(screen);
         int h = panelHeight(screen, count);
+
+        //scroll buttons
+        if (canScroll(screen, count, true) && isInScrollButton(screen, count, true, mouseX, mouseY))
+        {
+            panelScroll = Math.clamp(panelScroll - (ICON + GAP), 0f, maxScroll(screen, count));
+            return true;
+        }
+        if (canScroll(screen, count, false) && isInScrollButton(screen, count, false, mouseX, mouseY))
+        {
+            panelScroll = Math.clamp(panelScroll + (ICON + GAP), 0f, maxScroll(screen, count));
+            return true;
+        }
+
         if (h <= 0 || mouseX < px || mouseX >= px + PANEL_W || mouseY < py || mouseY >= py + h)
         {
             cancelAnim();
             return false;
         }
 
-        int i = (int) ((mouseY - (py + 3) + panelScroll) / (ICON + GAP));
-        if (i < 0 || i >= count) return true;
+        int start = (int) panelScroll / (ICON + GAP);
+        int visible = Math.min(6, count - start);
+        int i = (int) ((mouseY - (py + 3)) / (ICON + GAP));
+        if (i < 0 || i >= visible) return true;
 
         int ix = px + (PANEL_W - ICON) / 2;
-        int iy = py + 3 + i * (ICON + GAP) - (int) panelScroll;
+        int iy = py + 3 + i * (ICON + GAP);
         if (mouseX < ix || mouseX >= ix + ICON || mouseY < iy || mouseY >= iy + ICON) return true;
 
-        jumpTo(screen, sections.get(i), scrollOffs);
+        jumpTo(screen, sections.get(start + i), scrollOffs);
         return true;
     }
 
@@ -290,7 +313,7 @@ public final class IndexPanel
         int px = panelX(screen);
         int py = panelY(screen);
         int h = panelHeight(screen, count);
-        if (h <= 0 || mouseX < px || mouseX >= px + PANEL_W || mouseY < py || mouseY >= py + h)
+        if (h <= 0 || mouseX < px || mouseX >= px + PANEL_W || mouseY < py - SCROLL_BUTTON_H || mouseY >= py + h + SCROLL_BUTTON_H)
         {
             cancelAnim();
             return false;
@@ -298,6 +321,50 @@ public final class IndexPanel
 
         panelScroll = Math.clamp((float) (panelScroll - scrollY * 20f), 0f, maxScroll(screen, count));
         return true;
+    }
+
+    private static boolean canScroll(CreativeModeInventoryScreen screen, int count, boolean up)
+    {
+        if (up) return panelScroll >= ICON + GAP;
+        return panelScroll < maxScroll(screen, count);
+    }
+
+    private static int scrollButtonY(CreativeModeInventoryScreen screen, int count, boolean up)
+    {
+        //shares its border with the panel
+        if (up) return panelY(screen) - SCROLL_BUTTON_H + 1;
+        return panelY(screen) + panelHeight(screen, count) - 1;
+    }
+
+    private static boolean isInScrollButton(CreativeModeInventoryScreen screen, int count, boolean up, double mouseX, double mouseY)
+    {
+        int x = panelX(screen);
+        int y = scrollButtonY(screen, count, up);
+        return mouseX >= x && mouseX < x + PANEL_W && mouseY >= y && mouseY < y + SCROLL_BUTTON_H;
+    }
+
+    private static void drawScrollButton(CreativeModeInventoryScreen screen, GuiGraphicsExtractor g, int count, boolean up, int mouseX, int mouseY)
+    {
+        int x = panelX(screen);
+        int y = scrollButtonY(screen, count, up);
+
+        //border
+        g.fill(x, y, x + PANEL_W, y + SCROLL_BUTTON_H, 0xFF000000);
+        //shadow
+        g.fill(x + 1, y + 1, x + PANEL_W - 1, y + SCROLL_BUTTON_H - 1, 0xFF373737);
+        //highlight
+        g.fill(x + 1, y + 1, x + PANEL_W - 2, y + SCROLL_BUTTON_H - 2, 0xFFFFFFFF);
+        //background
+        g.fill(x + 2, y + 2, x + PANEL_W - 2, y + SCROLL_BUTTON_H - 2, 0xFFC6C6C6);
+
+        //arrow
+        int tipY = up ? y + 2 : y + 3;
+        int baseY = up ? y + 3 : y + 2;
+        g.fill(x + 11, tipY, x + 13, tipY + 1, 0xFF373737);
+        g.fill(x + 10, baseY, x + 14, baseY + 1, 0xFF373737);
+
+        if (isInScrollButton(screen, count, up, mouseX, mouseY))
+            g.fill(x + 1, y + 1, x + PANEL_W - 1, y + SCROLL_BUTTON_H - 1, HOVER);
     }
 
     private static void drawToggle(CreativeModeInventoryScreen screen, GuiGraphicsExtractor g, int mouseX, int mouseY)

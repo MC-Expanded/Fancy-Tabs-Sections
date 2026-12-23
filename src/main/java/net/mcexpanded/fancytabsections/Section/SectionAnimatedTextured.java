@@ -12,7 +12,7 @@ import net.minecraft.resources.Identifier;
  */
 public class SectionAnimatedTextured extends SectionTextured
 {
-    int frames = 0;
+    int frames = 1;
     float frameTimeInMS = 200;
 
     public SectionAnimatedTextured(Identifier id)
@@ -61,13 +61,13 @@ public class SectionAnimatedTextured extends SectionTextured
 
     public SectionAnimatedTextured setFrames(int frames)
     {
-        this.frames = frames;
+        this.frames = Math.max(1, frames);
         return this;
     }
 
     public SectionAnimatedTextured setFrameTimeInMS(float frameTimeInMS)
     {
-        this.frameTimeInMS = frameTimeInMS;
+        this.frameTimeInMS = Math.max(1, frameTimeInMS);
         return this;
     }
 }

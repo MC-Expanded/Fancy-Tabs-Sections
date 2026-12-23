@@ -12,8 +12,8 @@ import org.jetbrains.annotations.ApiStatus;
  */
 public class SectionColored extends AbstractSectionWithTitle<SectionColored>
 {
-    int verticalSize = 162;
-    int horizontalSize = 18;
+    int horizontalSize = 162;
+    int verticalSize = 18;
     int offsetX = 0;
     int offsetY = 0;
     ConglomerateOfItems items = ConglomerateOfItems.create();
@@ -37,8 +37,8 @@ public class SectionColored extends AbstractSectionWithTitle<SectionColored>
                           int textOutline,
                           boolean textShadow,
                           boolean collapsible,
-                          int verticalSize,
                           int horizontalSize,
+                          int verticalSize,
                           ConglomerateOfItems items)
     {
         super(id);
@@ -93,11 +93,16 @@ public class SectionColored extends AbstractSectionWithTitle<SectionColored>
     @ApiStatus.Internal
     public void render(GuiGraphicsExtractor guiGraphics, Font font, int topLeftX, int topLeftY)
     {
+        int left = topLeftX + offsetX;
+        int top = topLeftY + offsetY;
+        int right = topLeftX + Math.min(offsetX + horizontalSize, 162 - offsetX);
+        int bottom = topLeftY + Math.min(offsetY + verticalSize, 18 - offsetY);
+
         //render border
-        guiGraphics.fill(topLeftX + offsetX, topLeftY + offsetY, topLeftX + 162 - offsetX, topLeftY + 18 - offsetY, bannerBorderColor);
+        guiGraphics.fill(left, top, right, bottom, bannerBorderColor);
 
         //render flat color background
-        guiGraphics.fill(topLeftX + offsetX + 1, topLeftY + offsetY + 1, topLeftX + 161 - offsetX, topLeftY + 17 - offsetY, bannerColor);
+        guiGraphics.fill(left + 1, top + 1, right - 1, bottom - 1, bannerColor);
 
         super.render(guiGraphics, font, topLeftX, topLeftY);
     }

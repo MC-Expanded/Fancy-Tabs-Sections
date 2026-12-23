@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 public class ConglomerateOfItems
 {
     public final List<Object> conglomerate = new ArrayList<>();
-    private final List<ItemStack> stacks = new ArrayList<>();
+    private volatile List<ItemStack> stacks = new ArrayList<>();
 
     public static ConglomerateOfItems create()
     {
@@ -39,7 +39,7 @@ public class ConglomerateOfItems
      */
     public void resolveStacks(RegistryAccess registryAccess)
     {
-        stacks.clear();
+        List<ItemStack> stacks = new ArrayList<>();
 
         for (Object o : conglomerate)
         {
@@ -96,6 +96,8 @@ public class ConglomerateOfItems
                 stacks.addAll(entry.add(registryAccess));
             }
         }
+
+        this.stacks = stacks;
     }
 
     /**

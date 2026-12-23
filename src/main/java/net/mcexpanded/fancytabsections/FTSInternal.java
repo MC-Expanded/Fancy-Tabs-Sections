@@ -13,6 +13,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackLinkedSet;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -32,7 +33,6 @@ import org.jetbrains.annotations.ApiStatus;
 
 import java.util.*;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 /**
  * Methods in this class might change name or be removed. It is highly recommended you do not call them.
@@ -84,7 +84,7 @@ public class FTSInternal
     public static void applyItems(CreativeModeTab tab)
     {
         List<ItemStack> stacksToDisplay = new ArrayList<>();
-        List<ItemStack> stacksToSearch = new ArrayList<>();
+        Set<ItemStack> stacksToSearch = ItemStackLinkedSet.createTypeAndComponentsSet();
 
         List<Section<?>> sections = FancyTabSections.getSections(tab);
 
@@ -98,7 +98,9 @@ public class FTSInternal
                 stacksToDisplay.add(ItemStack.EMPTY);
 
             //search includes collapsed sections
-            stacksToSearch.addAll(section.items().getStacks());
+            for (ItemStack stack : section.items().getStacks())
+                if (!stack.isEmpty())
+                    stacksToSearch.add(stack);
 
             //if section is collapsed, don't add items
             if (isCollapsed(section))
@@ -117,11 +119,7 @@ public class FTSInternal
         ((CreativeModeTabAccessor) tab).setDisplayItems(stacksToDisplay);
 
         //set searchable items set
-        ((CreativeModeTabAccessor) tab).setDisplayItemsSearchTab(
-                stacksToSearch.stream()
-                        .filter(s -> !s.isEmpty())
-                        .collect(Collectors.toCollection(LinkedHashSet::new))
-        );
+        ((CreativeModeTabAccessor) tab).setDisplayItemsSearchTab(stacksToSearch);
     }
 
     /**
@@ -135,15 +133,15 @@ public class FTSInternal
     {
         registryAccess = event.getRegistries();
         if(!hasDataComponentsBound) return;
-        refreshAllItems(registryAccess);
+        refreshAllItems(event.getRegistries());
         BannerRenderer.CURRENT_TAB = null;
     }
 
-    static RegistryAccess registryAccess;
+    static volatile RegistryAccess registryAccess;
     /**
      * Only present in 26.2+, as the order these events are triggered changes only on client.
      */
-    static boolean hasDataComponentsBound = false;
+    static volatile boolean hasDataComponentsBound = false;
 
     /**
      * Used as a work-around for refreshing section items on world join, and /reload
@@ -153,8 +151,9 @@ public class FTSInternal
     public static void componentsBoundEvent(DefaultDataComponentsBoundEvent event)
     {
         hasDataComponentsBound = true;
-        if(registryAccess == null) return;
-        refreshAllItems(registryAccess);
+        RegistryAccess access = registryAccess;
+        if(access == null) return;
+        refreshAllItems(access);
         BannerRenderer.CURRENT_TAB = null;
         registryAccess = null;
     }
@@ -180,10 +179,36 @@ public class FTSInternal
     }
 
     /**
-     * @return The row number of the requested section, -1 if section was not found in any registered tab
+     * @return The row number of the requested section, or the current row if its banner is stuck to the top.
+     * -1 if section was not found in any registered tab
      * @since 4.0
      */
     public static int getRowForSection(Section<?> section)
+    {
+        int firstRow = getFirstRowForSection(section);
+        if (firstRow == -1) return -1;
+
+        int contentRows = isCollapsed(section) ? 0 : (section.items().getStacks().size() + 8) / 9;
+
+        int sectionEnd = firstRow + contentRows;
+
+        if (
+                section instanceof StickySection sticky
+                && sticky.isSticky()
+                && BannerRenderer.CURRENT_ROW >= firstRow
+                && BannerRenderer.CURRENT_ROW <= sectionEnd
+        )
+            return BannerRenderer.CURRENT_ROW;
+
+        return firstRow;
+    }
+
+    /**
+     * @return The row number of the requested section, even if its banner is stuck to the top.
+     * -1 if section was not found in any registered tab
+     * @since 7.0
+     */
+    public static int getFirstRowForSection(Section<?> section)
     {
         //for each list of sections in registered tabs
         for (List<Section<?>> list : FancyTabSections.REGISTERED_TABS.values())
@@ -195,21 +220,7 @@ public class FTSInternal
                 {
                     // if sectionBeingChecked is the section requested
                     if (sectionBeingChecked == section)
-                    {
-                        int contentRows = isCollapsed(sectionBeingChecked) ? 0 : (sectionBeingChecked.items().getStacks().size() + 8) / 9;
-
-                        int sectionEnd = currentRow + contentRows;
-
-                        if (
-                                sectionBeingChecked instanceof StickySection sticky
-                                && sticky.isSticky()
-                                && BannerRenderer.CURRENT_ROW >= currentRow
-                                && BannerRenderer.CURRENT_ROW <= sectionEnd
-                        )
-                            return BannerRenderer.CURRENT_ROW;
-
                         return currentRow;
-                    }
 
                     // Banner row
                     currentRow++;

@@ -30,6 +30,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 @Mixin(CreativeModeInventoryScreen.class)
 public abstract class CreativeModeInventoryScreenMixin
@@ -68,11 +69,14 @@ public abstract class CreativeModeInventoryScreenMixin
         CreativeModeInventoryScreen self = (CreativeModeInventoryScreen) (Object) this;
         Identifier tab = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(selectedTab);
 
-        if (BannerRenderer.CURRENT_TAB == null || !BannerRenderer.CURRENT_TAB.equals(tab))
+        if (!Objects.equals(BannerRenderer.CURRENT_TAB, tab))
         {
             BannerRenderer.CURRENT_TAB = tab;
-            FTSInternal.applyItems(selectedTab);
-            this.refreshCurrentTabContents(selectedTab.getDisplayItems());
+            if (FancyTabSections.REGISTERED_TABS.containsKey(tab))
+            {
+                FTSInternal.applyItems(selectedTab);
+                this.refreshCurrentTabContents(selectedTab.getDisplayItems());
+            }
         }
 
         if (FancyTabSections.REGISTERED_TABS.containsKey(tab))
@@ -96,7 +100,7 @@ public abstract class CreativeModeInventoryScreenMixin
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void fts$mouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir)
     {
-        if (event.isRight()) return;
+        if (!event.isLeftMouse()) return;
 
         CreativeModeInventoryScreen self = (CreativeModeInventoryScreen) (Object) this;
 
