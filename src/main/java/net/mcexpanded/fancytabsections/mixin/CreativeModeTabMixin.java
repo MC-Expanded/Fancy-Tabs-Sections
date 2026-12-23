@@ -40,6 +40,7 @@ public class CreativeModeTabMixin
         //one thread at a time
         synchronized (this)
         {
+            FTSInternal.enabledFeatures = parameters.enabledFeatures();
             fts$originalItems.clear();
             original.call(parameters);
             FTSInternal.updateExtraSections(rl, self, fts$originalItems);

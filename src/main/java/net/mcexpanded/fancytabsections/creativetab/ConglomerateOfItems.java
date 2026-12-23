@@ -1,6 +1,7 @@
 package net.mcexpanded.fancytabsections.creativetab;
 
 import com.mojang.logging.LogUtils;
+import net.mcexpanded.fancytabsections.FTSInternal;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
@@ -178,6 +179,8 @@ public class ConglomerateOfItems
             if (o instanceof ItemStack stack)
                 displayStacks.add(stack);
         }
+        //items from disabled experiments
+        displayStacks.removeIf(o -> !o.isItemEnabled(FTSInternal.enabledFeatures));
         this.displayStacks = displayStacks;
     }
 

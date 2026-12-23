@@ -48,8 +48,9 @@ public class SectionColored extends AbstractSectionWithTitle<SectionColored>
         this.textOutline = textOutline;
         this.textShadow = textShadow;
         this.collapsible = collapsible;
-        this.verticalSize = verticalSize;
-        this.horizontalSize = horizontalSize;
+        //sizes in any order, the biggest is the width
+        this.verticalSize = Math.min(horizontalSize, verticalSize);
+        this.horizontalSize = Math.max(horizontalSize, verticalSize);
         this.items = items;
     }
 

@@ -237,6 +237,10 @@ public final class IndexPanel
 
             g.blit(GuiPipeline.TEXTURED, rl, ix - 3, iy - 3, 24, 24, 24, 24, 24, 24, 24, 24);
 
+            //bottom border when there is only one slot
+            if (visible == 1)
+                g.blit(GuiPipeline.TEXTURED, getTexture("slot_border_bottom"), ix - 3, iy + 9, 0, 12, 24, 12, 24, 24);
+
             Section<?> section = sections.get(sectionIndex);
 
             //current section

@@ -16,6 +16,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
@@ -178,7 +180,7 @@ public class FTSInternal
             //search includes collapsed sections
             for (ItemStack stack : section.items().getStacks())
                 if (!stack.isEmpty())
-                    stacksToSearch.add(stack);
+                    stacksToSearch.add(stack.copyWithCount(1));
 
             //if section is collapsed, don't add items
             if (isCollapsed(section))
@@ -203,6 +205,13 @@ public class FTSInternal
         //set searchable items set
         ((CreativeModeTabAccessor) tab).setDisplayItemsSearchTab(stacksToSearch);
     }
+
+    /**
+     * The features enabled in the current world, items from disabled ones are hidden
+     *
+     * @since 7.0
+     */
+    public static volatile FeatureFlagSet enabledFeatures = FeatureFlags.REGISTRY.allFlags();
 
     static final Map<Identifier, Section<?>> ORIGINAL_SECTIONS = new ConcurrentHashMap<>();
     static final Map<Identifier, Section<?>> OTHER_SECTIONS = new ConcurrentHashMap<>();
@@ -419,26 +428,33 @@ public class FTSInternal
      */
     public static int getFirstRowForSection(Section<?> section)
     {
+        //current tab first, the same section can be in several tabs
+        List<Section<?>> currentTab = FancyTabSections.REGISTERED_TABS.getOrDefault(BannerRenderer.CURRENT_TAB, List.of());
+        if (currentTab.contains(section))
+            return getFirstRowInList(currentTab, section);
+
         //for each list of sections in registered tabs
         for (List<Section<?>> list : FancyTabSections.REGISTERED_TABS.values())
-        {
             if (list.contains(section))
-            {
-                int currentRow = 0;
-                for (Section<?> sectionBeingChecked : list)
-                {
-                    // if sectionBeingChecked is the section requested
-                    if (sectionBeingChecked == section)
-                        return currentRow;
+                return getFirstRowInList(list, section);
+        return -1;
+    }
 
-                    // Banner row
-                    currentRow++;
+    static int getFirstRowInList(List<Section<?>> list, Section<?> section)
+    {
+        int currentRow = 0;
+        for (Section<?> sectionBeingChecked : list)
+        {
+            // if sectionBeingChecked is the section requested
+            if (sectionBeingChecked == section)
+                return currentRow;
 
-                    // Content rows
-                    if (!isCollapsed(sectionBeingChecked))
-                        currentRow += (sectionBeingChecked.items().getDisplayStacks().size() + 8) / 9;
-                }
-            }
+            // Banner row
+            currentRow++;
+
+            // Content rows
+            if (!isCollapsed(sectionBeingChecked))
+                currentRow += (sectionBeingChecked.items().getDisplayStacks().size() + 8) / 9;
         }
         return -1;
     }
