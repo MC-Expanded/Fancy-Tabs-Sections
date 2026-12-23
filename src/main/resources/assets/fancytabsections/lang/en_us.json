@@ -6,6 +6,8 @@
   "itemGroup.fancytabsections.fancy_things": "Shiny Things",
   "itemGroup.fancytabsections.dirty_tools": "Dirty Tools",
 
+  "section.fancytabsections.other": "Other",
+
   "section.fancytabsections.shiny_things": "Shiny Things",
   "section.fancytabsections.pretty_things": "Pretty Things!",
   "section.fancytabsections.secret_things": "Secret section which has a very long name to showcase scrolling...",
@@ -17,6 +19,8 @@
 
   "section.fancytabsections.very_dirty_tools": "Very Dirty Tools",
   "section.fancytabsections.decently_dirty_tools": "Decently Dirty Tools",
+  "section.fancytabsections.added_after": "Added After",
+  "section.fancytabsections.more_combat": "More Combat",
   "section.fancytabsections.bordered": "Bordered",
   "section.fancytabsections.shared_texture": "Shared Texture",
   "section.fancytabsections.raw_texture": "Raw Texture",

@@ -4,6 +4,7 @@ import net.mcexpanded.fancytabsections.FTSConfig;
 import net.mcexpanded.fancytabsections.FTSInternal;
 import net.mcexpanded.fancytabsections.FancyTabSections;
 import net.mcexpanded.fancytabsections.Section.Section;
+import net.mcexpanded.fancytabsections.TabSettings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -33,21 +34,12 @@ public final class IndexPanel
     private static final int GAP = 2;
     private static final int PANEL_W = 24;
 
-    private static final Identifier TOGGLE_COLLAPSED =
-            Identifier.fromNamespaceAndPath("fancytabsections", "textures/gui/index_panel/toggle_collapsed.png");
-    private static final Identifier TOGGLE_EXPANDED =
-            Identifier.fromNamespaceAndPath("fancytabsections", "textures/gui/index_panel/toggle_expanded.png");
-
-    private static final Identifier INDEX_SLOT = Identifier.fromNamespaceAndPath("fancytabsections", "textures/gui/index_panel/slot_border.png");
-    private static final Identifier INDEX_SLOT_BOTTOM = Identifier.fromNamespaceAndPath("fancytabsections", "textures/gui/index_panel/slot_border_bottom.png");
-    private static final Identifier INDEX_SLOT_TOP = Identifier.fromNamespaceAndPath("fancytabsections", "textures/gui/index_panel/slot_border_top.png");
-
     private static final int TOGGLE_LEFT = 6;
     private static final int TOGGLE_SIZE = 8;
     private static final int TOGGLE_TEXT_GAP = 3;
     private static final int TOGGLE_HIT_PAD = 3;
 
-    private static final int SCROLL_BUTTON_H = 6;
+    private static final int SCROLL_BUTTON_H = 8;
 
     private static final int HOVER = 0x60FFFFFF;
 
@@ -80,6 +72,15 @@ public final class IndexPanel
     public static boolean active(List<Section<?>> sections)
     {
         return sections != null && !sections.isEmpty();
+    }
+
+    /**
+     * @return The texture with the given name, from the index folder of the current tab
+     */
+    private static Identifier getTexture(String name)
+    {
+        Identifier folder = FancyTabSections.getTabSettings(BannerRenderer.CURRENT_TAB).indexTexture;
+        return Identifier.fromNamespaceAndPath(folder.getNamespace(), "textures/gui/" + folder.getPath() + "/" + name + ".png");
     }
 
     private static int toggleX(CreativeModeInventoryScreen screen)
@@ -206,6 +207,8 @@ public final class IndexPanel
         //drawRaisedBox(g, px, py, PANEL_W, h);
 
         Component hoveredTitle = null;
+        int hoveredY = 0;
+        TabSettings settings = FancyTabSections.getTabSettings(BannerRenderer.CURRENT_TAB);
         Section<?> currentSection = getCurrentSection(sections);
 
         int slotHeight = ICON + GAP;
@@ -226,29 +229,27 @@ public final class IndexPanel
             Identifier rl;
 
             if (i == 0)
-                rl = INDEX_SLOT_TOP;
+                rl = getTexture("slot_border_top");
             else if (i == visible - 1)
-                rl = INDEX_SLOT_BOTTOM;
+                rl = getTexture("slot_border_bottom");
             else
-                rl = INDEX_SLOT;
+                rl = getTexture("slot_border");
 
             g.blit(GuiPipeline.TEXTURED, rl, ix - 3, iy - 3, 24, 24, 24, 24, 24, 24, 24, 24);
 
-            if (hovered)
+            Section<?> section = sections.get(sectionIndex);
+
+            //current section
+            if (section == currentSection)
                 g.fill(
                         ix + 1,
                         iy + 1,
                         ix + ICON - 1,
                         iy + ICON - 1,
-                        HOVER
+                        settings.indexHighlightColor
                 );
 
-            Section<?> section = sections.get(sectionIndex);
             ItemStack icon = section.icon();
-
-            //current section
-            if (section == currentSection)
-                g.outline(ix, iy, ICON, ICON, 0xFFFFD83D);
 
             g.item(icon, ix + 1, iy + 1);
             g.itemDecorations(Minecraft.getInstance().font, icon, ix + 1, iy + 1);
@@ -256,10 +257,17 @@ public final class IndexPanel
             Component title = section.title();
 
             if (hovered)
+            {
+                hoveredY = iy;
                 hoveredTitle = title == null
                         ? Component.literal(section.id().toString())
                         : title;
+            }
         }
+
+        //hovered outline
+        if (hoveredTitle != null)
+            g.outline(px + (PANEL_W - ICON) / 2, hoveredY, ICON, ICON, settings.indexOutlineColor);
 
         //scroll buttons
         if (canScroll(screen, count, true))
@@ -377,20 +385,8 @@ public final class IndexPanel
         int x = panelX(screen);
         int y = scrollButtonY(screen, count, up);
 
-        //border
-        g.fill(x, y, x + PANEL_W, y + SCROLL_BUTTON_H, 0xFF000000);
-        //shadow
-        g.fill(x + 1, y + 1, x + PANEL_W - 1, y + SCROLL_BUTTON_H - 1, 0xFF373737);
-        //highlight
-        g.fill(x + 1, y + 1, x + PANEL_W - 2, y + SCROLL_BUTTON_H - 2, 0xFFFFFFFF);
-        //background
-        g.fill(x + 2, y + 2, x + PANEL_W - 2, y + SCROLL_BUTTON_H - 2, 0xFFC6C6C6);
-
-        //arrow
-        int tipY = up ? y + 2 : y + 3;
-        int baseY = up ? y + 3 : y + 2;
-        g.fill(x + 11, tipY, x + 13, tipY + 1, 0xFF373737);
-        g.fill(x + 10, baseY, x + 14, baseY + 1, 0xFF373737);
+        Identifier texture = up ? getTexture("scroll_up") : getTexture("scroll_down");
+        g.blit(GuiPipeline.TEXTURED, texture, x, y, 0, 0, PANEL_W, SCROLL_BUTTON_H, PANEL_W, SCROLL_BUTTON_H);
 
         if (isInScrollButton(screen, count, up, mouseX, mouseY))
             g.fill(x + 1, y + 1, x + PANEL_W - 1, y + SCROLL_BUTTON_H - 1, HOVER);
@@ -402,7 +398,7 @@ public final class IndexPanel
         int ty = toggleY(screen);
         boolean hovered = mouseX >= tx && mouseX < tx + TOGGLE_SIZE && mouseY >= ty && mouseY < ty + TOGGLE_SIZE;
 
-        Identifier texture = FTSConfig.INDEX_EXPANDED.get() ? TOGGLE_EXPANDED : TOGGLE_COLLAPSED;
+        Identifier texture = FTSConfig.INDEX_EXPANDED.get() ? getTexture("toggle_expanded") : getTexture("toggle_collapsed");
         g.blit(GuiPipeline.TEXTURED, texture, tx, ty, 0, 0, TOGGLE_SIZE, TOGGLE_SIZE, TOGGLE_SIZE, TOGGLE_SIZE);
         if (hovered)
         {

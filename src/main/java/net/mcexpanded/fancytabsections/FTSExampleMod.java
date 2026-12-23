@@ -20,6 +20,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLLoader;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.jetbrains.annotations.ApiStatus;
@@ -68,7 +69,29 @@ public class FTSExampleMod
                 new TabSettings()
                         //hides the section index
                         .setShowIndex(false)
+                        //color of the title of the tab - ARGB
+                        .setTitleColor(0xFF7A5230)
+                        //this tab always appears after "fancy_things"
+                        .setTabsBefore(rl("fancy_things"))
         );
+
+        //adds a section to a vanilla tab
+        FancyTabSections.setTabSettings(Identifier.withDefaultNamespace("combat"),
+                new TabSettings()
+                        //keeps the vanilla items in a section at the top
+                        .setKeepOriginalItems(true)
+        );
+        FancyTabSections.addSection(Identifier.withDefaultNamespace("combat"),
+                new SectionColored(rl("more_combat"))
+                        .add(FTSExampleModItems.MISSINGNO)
+        );
+
+        //items added with the event are shown in the "Other" section at the bottom
+        modEventBus.addListener(BuildCreativeModeTabContentsEvent.class, event ->
+        {
+            if (event.getTabKey().identifier().equals(rl("dirty_tools")))
+                event.accept(Items.STICK);
+        });
 
         //register our custom items
         FTSExampleModItems.register(modEventBus);
@@ -222,6 +245,12 @@ public class FTSExampleMod
                 new ExampleCustomSection(rl("custom"))
                         .add(Items.CRAFTING_TABLE)
                         .add(Items.ANVIL)
+        );
+
+        //a section added right after another one
+        FancyTabSections.addSectionAfter(rl("dirty_tools"), rl("very_dirty_tools"),
+                new SectionColored(rl("added_after"))
+                        .add(Items.ARROW)
         );
 
         //deprecated sections, only here to test backwards compatibility

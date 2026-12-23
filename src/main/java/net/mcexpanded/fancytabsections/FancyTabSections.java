@@ -45,6 +45,48 @@ public class FancyTabSections
     }
 
     /**
+     * Adds a new Section to the given CreativeModeTab Identifier, right before the target section.
+     * If the target section is not found, it is added at the end
+     *
+     * @param target The Identifier of the section to add it before
+     *
+     * @since 7.0
+     */
+    public static void addSectionBefore(Identifier tab, Identifier target, Section<?> section)
+    {
+        synchronized (REGISTERED_TABS)
+        {
+            List<Section<?>> sections = REGISTERED_TABS.computeIfAbsent(tab, k -> new ArrayList<>());
+            int index = sections.size();
+            for (int i = 0; i < sections.size(); i++)
+                if (sections.get(i).id().equals(target))
+                    index = i;
+            sections.add(index, section);
+        }
+    }
+
+    /**
+     * Adds a new Section to the given CreativeModeTab Identifier, right after the target section.
+     * If the target section is not found, it is added at the end
+     *
+     * @param target The Identifier of the section to add it after
+     *
+     * @since 7.0
+     */
+    public static void addSectionAfter(Identifier tab, Identifier target, Section<?> section)
+    {
+        synchronized (REGISTERED_TABS)
+        {
+            List<Section<?>> sections = REGISTERED_TABS.computeIfAbsent(tab, k -> new ArrayList<>());
+            int index = sections.size();
+            for (int i = 0; i < sections.size(); i++)
+                if (sections.get(i).id().equals(target))
+                    index = i + 1;
+            sections.add(index, section);
+        }
+    }
+
+    /**
      * @return The list of sections registered, or an empty list if none are found for the requested CreativeModeTab
      * @since 4.0
      */

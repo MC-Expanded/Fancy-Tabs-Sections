@@ -1,6 +1,7 @@
 package net.mcexpanded.fancytabsections;
 
 import net.mcexpanded.fancytabsections.Section.Section;
+import net.mcexpanded.fancytabsections.Section.SectionColored;
 import net.mcexpanded.fancytabsections.Section.StickySection;
 import net.mcexpanded.fancytabsections.creativetab.BannerRenderer;
 import net.mcexpanded.fancytabsections.mixin.CreativeModeTabAccessor;
@@ -109,14 +110,15 @@ public class FTSInternal
                 section.items().resolveStacks(registryAccess);
                 section.onReload(registryAccess);
             }
-            FTSInternal.applyItems(creativeTab);
 
-            //rebuild search tabs
             CreativeModeTab.ItemDisplayParameters parameters = new CreativeModeTab.ItemDisplayParameters(
                     connection.enabledFeatures(),
                     minecraft.player.canUseGameMasterBlocks() && minecraft.options.operatorItemsTab().get(),
                     registryAccess);
 
+            creativeTab.buildContents(parameters);
+
+            //rebuild search tabs
             for (CreativeModeTab searchTab : CreativeModeTabs.allTabs())
             {
                 if (searchTab.hasSearchBar())
@@ -171,11 +173,90 @@ public class FTSInternal
                     stacksToDisplay.add(ItemStack.EMPTY);
         }
 
+        //add items only visible in the search
+        stacksToSearch.addAll(SEARCH_ONLY_ITEMS.getOrDefault(BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab), Set.of()));
+
         //set display items
         ((CreativeModeTabAccessor) tab).setDisplayItems(stacksToDisplay);
 
         //set searchable items set
         ((CreativeModeTabAccessor) tab).setDisplayItemsSearchTab(stacksToSearch);
+    }
+
+    static final Map<Identifier, Section<?>> ORIGINAL_SECTIONS = new HashMap<>();
+    static final Map<Identifier, Section<?>> OTHER_SECTIONS = new HashMap<>();
+    static final Map<Identifier, Set<ItemStack>> SEARCH_ONLY_ITEMS = new HashMap<>();
+
+    /**
+     * Updates the sections with the original items of the tab, and the items added by other mods.
+     * Must be called right after vanilla builds the contents of the tab
+     *
+     * @since 7.0
+     */
+    public static void updateExtraSections(Identifier rl, CreativeModeTab tab, Set<ItemStack> originalItems)
+    {
+        TabSettings settings = FancyTabSections.getTabSettings(rl);
+
+        Section<?> originalSection = settings.originalSection;
+        if (originalSection == null)
+            originalSection = ORIGINAL_SECTIONS.computeIfAbsent(rl, o -> new SectionColored(o.withSuffix("/original"))
+                    .setTitle(tab.getDisplayName())
+                    .setBannerColor(0xFF6B6B6B));
+
+        Section<?> otherSection = settings.otherSection;
+        if (otherSection == null)
+            otherSection = OTHER_SECTIONS.computeIfAbsent(rl, o -> new SectionColored(o.withSuffix("/other"))
+                    .setTitle(Component.translatable("section.fancytabsections.other"))
+                    .setBannerColor(0xFF6B6B6B));
+
+        synchronized (FancyTabSections.REGISTERED_TABS)
+        {
+            List<Section<?>> sections = FancyTabSections.REGISTERED_TABS.get(rl);
+            sections.remove(originalSection);
+            sections.remove(otherSection);
+
+            //items already in a section
+            Set<ItemStack> sectionItems = ItemStackLinkedSet.createTypeAndComponentsSet();
+            for (Section<?> section : sections)
+                sectionItems.addAll(section.items().getStacks());
+
+            //everything up to the last original item is original, the rest was added at the end by other mods
+            List<ItemStack> displayItems = new ArrayList<>(tab.getDisplayItems());
+            int originalEnd = 0;
+            for (int i = 0; i < displayItems.size(); i++)
+                if (originalItems.contains(displayItems.get(i)))
+                    originalEnd = i + 1;
+
+            List<ItemStack> original = new ArrayList<>(displayItems.subList(0, originalEnd));
+            List<ItemStack> other = new ArrayList<>();
+            if (settings.showOtherSection)
+                for (ItemStack stack : displayItems.subList(originalEnd, displayItems.size()))
+                    if (!sectionItems.contains(stack))
+                        other.add(stack);
+
+            //items only visible in the search
+            Set<ItemStack> searchOnly = ItemStackLinkedSet.createTypeAndComponentsSet();
+            for (ItemStack stack : tab.getSearchTabDisplayItems())
+                if (!tab.getDisplayItems().contains(stack))
+                    if (settings.showOtherSection || originalItems.contains(stack))
+                        searchOnly.add(stack);
+            SEARCH_ONLY_ITEMS.put(rl, searchOnly);
+
+            setItems(originalSection, original);
+            setItems(otherSection, other);
+
+            if (!original.isEmpty())
+                sections.addFirst(originalSection);
+            if (!other.isEmpty())
+                sections.addLast(otherSection);
+        }
+    }
+
+    static void setItems(Section<?> section, List<ItemStack> stacks)
+    {
+        section.items().conglomerate.clear();
+        section.items().add(stacks);
+        section.items().resolveStacks(null);
     }
 
     /**
@@ -424,6 +505,8 @@ public class FTSInternal
                 DeferredRegister.create(BuiltInRegistries.CREATIVE_MODE_TAB, rl.getNamespace());
 
         Supplier<CreativeModeTab> tab = deferredRegister.register(rl.getPath(), () -> CreativeModeTab.builder()
+                .withTabsBefore(FancyTabSections.getTabSettings(rl).tabsBefore.toArray(new Identifier[0]))
+                .withTabsAfter(FancyTabSections.getTabSettings(rl).tabsAfter.toArray(new Identifier[0]))
                 .icon(sup)
                 .title(Component.translatable("itemGroup." + rl.getNamespace() + "." + rl.getPath()))
                 .displayItems((_, output) -> output.accept(Items.BARRIER))
