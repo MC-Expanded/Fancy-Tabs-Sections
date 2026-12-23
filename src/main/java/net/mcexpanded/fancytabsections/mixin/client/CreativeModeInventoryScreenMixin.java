@@ -7,17 +7,20 @@ import net.mcexpanded.fancytabsections.FTSInternal;
 import net.mcexpanded.fancytabsections.FancyTabSections;
 import net.mcexpanded.fancytabsections.creativetab.BannerRenderer;
 import net.mcexpanded.fancytabsections.Section.Section;
+import net.mcexpanded.fancytabsections.creativetab.ExpandableSlot;
 import net.mcexpanded.fancytabsections.creativetab.IndexPanel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ItemTabButton;
 import net.minecraft.client.gui.components.WidgetSprites;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.components.tabs.Tab;
 import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -156,6 +159,29 @@ public abstract class CreativeModeInventoryScreenMixin
                 return;
             }
         }
+    }
+
+    @Inject(method = "slotClicked", at = @At("HEAD"), cancellable = true)
+    private void fts$toggleExpandableSlot(SlotWidget slotWidget, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci)
+    {
+        //only left clicks with nothing on the cursor
+        if (slotWidget == null) return;
+        if (buttonNum != 0) return;
+        if (containerInput != ContainerInput.PICKUP) return;
+        if (!((CreativeModeInventoryScreen) (Object) this).getMenu().getCarried().isEmpty()) return;
+
+        ItemStack stack = slotWidget.slot().getItem();
+        ExpandableSlot slot = FTSInternal.getExpandableSlot(BuiltInRegistries.CREATIVE_MODE_TAB.getKey(selectedTab), stack);
+        if (slot == null) return;
+        if (!slot.isIcon(stack)) return;
+
+        slot.expanded = !slot.expanded;
+        FTSInternal.Client.playExpandableSlotSound(slot.expanded);
+
+        //refresh tab
+        FTSInternal.applyItems(selectedTab);
+        this.refreshCurrentTabContents(selectedTab.getDisplayItems());
+        ci.cancel();
     }
 
     @ModifyArg(

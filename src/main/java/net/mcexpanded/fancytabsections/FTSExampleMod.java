@@ -5,6 +5,7 @@ import net.mcexpanded.fancytabsections.Section.SectionAnimatedTextured;
 import net.mcexpanded.fancytabsections.Section.SectionColored;
 import net.mcexpanded.fancytabsections.Section.SectionTextured;
 import net.mcexpanded.fancytabsections.creativetab.ConglomerateOfItems;
+import net.mcexpanded.fancytabsections.creativetab.ExpandableSlot;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.Registries;
@@ -251,6 +252,31 @@ public class FTSExampleMod
         FancyTabSections.addSectionAfter(rl("dirty_tools"), rl("very_dirty_tools"),
                 new SectionColored(rl("added_after"))
                         .add(Items.ARROW)
+        );
+
+        //a section with slots which expand into several items when clicked
+        FancyTabSections.addSection(rl("dirty_tools"),
+                new SectionColored(rl("expandable"))
+                        .add(Items.STICK)
+                        //shows the first item, and uses its name as the title
+                        .add(new ExpandableSlot(
+                                ConglomerateOfItems.create()
+                                        .add(Items.COPPER_SWORD)
+                                        .add(Items.COPPER_SHOVEL)
+                                        .add(Items.COPPER_PICKAXE)
+                                        .add(Items.COPPER_AXE)
+                                        .add(Items.COPPER_HOE)))
+                        //custom icon and title, with all items from the minecraft:wool tag
+                        .add(new ExpandableSlot(
+                                ConglomerateOfItems.create()
+                                        .add((registry) -> registry.lookupOrThrow(Registries.ITEM)
+                                                .get(ItemTags.WOOL)
+                                                .map(named -> named.stream()
+                                                        .map(holder -> holder.value().getDefaultInstance()).toList())
+                                                .orElse(List.of())))
+                                .setIcon(Items.SHEARS::getDefaultInstance)
+                                .setTitle(Component.translatable("gui.fancytabsections.expandable_slot.wool")))
+                        .add(Items.STRING)
         );
 
         //deprecated sections, only here to test backwards compatibility

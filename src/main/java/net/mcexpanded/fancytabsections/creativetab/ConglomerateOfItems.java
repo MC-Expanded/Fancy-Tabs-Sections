@@ -20,6 +20,8 @@ public class ConglomerateOfItems
 {
     public final List<Object> conglomerate = new ArrayList<>();
     private volatile List<ItemStack> stacks = new ArrayList<>();
+    private volatile List<ItemStack> displayStacks = new ArrayList<>();
+    private volatile List<Object> resolved = new ArrayList<>();
 
     public static ConglomerateOfItems create()
     {
@@ -27,6 +29,8 @@ public class ConglomerateOfItems
     }
 
     /**
+     * @return All the items, including the ones inside an ExpandableSlot
+     *
      * @since 4.0
      */
     public List<ItemStack> getStacks()
@@ -35,41 +39,72 @@ public class ConglomerateOfItems
     }
 
     /**
+     * @return The items currently visible, where an ExpandableSlot only shows its items if expanded
+     *
+     * @since 7.0
+     */
+    public List<ItemStack> getDisplayStacks()
+    {
+        return displayStacks;
+    }
+
+    /**
+     * @return The ExpandableSlot which the given ItemStack instance is the icon or an expanded entry of, or null
+     *
+     * @since 7.0
+     */
+    public ExpandableSlot getExpandableSlot(ItemStack stack)
+    {
+        for (Object o : resolved)
+            if (o instanceof ExpandableSlot slot)
+                if (slot.isIcon(stack) || slot.isExpandedEntry(stack))
+                    return slot;
+        return null;
+    }
+
+    /**
      * @since 4.0
      */
     public void resolveStacks(RegistryAccess registryAccess)
     {
-        List<ItemStack> stacks = new ArrayList<>();
+        List<Object> resolved = new ArrayList<>();
 
         for (Object o : conglomerate)
         {
+            if (o instanceof ExpandableSlot slot)
+            {
+                slot.resolveStacks(registryAccess);
+                resolved.add(slot);
+                continue;
+            }
+
             if (o instanceof ItemStack i)
             {
-                stacks.add(i);
+                resolved.add(i);
                 continue;
             }
 
             if (o instanceof Item i)
             {
-                stacks.add(i.getDefaultInstance());
+                resolved.add(i.getDefaultInstance());
                 continue;
             }
 
             if (o instanceof DeferredItem<?> i)
             {
-                stacks.add(i.toStack());
+                resolved.add(i.toStack());
                 continue;
             }
 
             if (o instanceof ItemLike i)
             {
-                stacks.add(i.asItem().getDefaultInstance());
+                resolved.add(i.asItem().getDefaultInstance());
                 continue;
             }
 
             if (o instanceof DeferredRegister.Items i)
             {
-                stacks.addAll(i.getEntries().stream().map(
+                resolved.addAll(i.getEntries().stream().map(
                         holder -> holder.getDelegate().value().getDefaultInstance()).toList());
             }
 
@@ -77,7 +112,7 @@ public class ConglomerateOfItems
             {
                 if (supplier.get() instanceof ItemStack is)
                 {
-                    stacks.add(is);
+                    resolved.add(is);
                 }
             }
 
@@ -87,17 +122,47 @@ public class ConglomerateOfItems
                 {
                     @SuppressWarnings("unchecked")
                     List<ItemStack> itemStacks = (List<ItemStack>) list;
-                    stacks.addAll(itemStacks);
+                    resolved.addAll(itemStacks);
                 }
             }
 
             if (o instanceof RegistryDependentEntry entry)
             {
-                stacks.addAll(entry.add(registryAccess));
+                resolved.addAll(entry.add(registryAccess));
             }
         }
 
+        //all items, including the ones inside expandable slots
+        List<ItemStack> stacks = new ArrayList<>();
+        for (Object o : resolved)
+        {
+            if (o instanceof ExpandableSlot slot)
+                stacks.addAll(slot.items.getStacks());
+            if (o instanceof ItemStack stack)
+                stacks.add(stack);
+        }
+
+        this.resolved = resolved;
         this.stacks = stacks;
+        updateDisplayStacks();
+    }
+
+    /**
+     * Updates the visible items, must be called after an ExpandableSlot is expanded or closed
+     *
+     * @since 7.0
+     */
+    public void updateDisplayStacks()
+    {
+        List<ItemStack> displayStacks = new ArrayList<>();
+        for (Object o : resolved)
+        {
+            if (o instanceof ExpandableSlot slot)
+                displayStacks.addAll(slot.getDisplayStacks());
+            if (o instanceof ItemStack stack)
+                displayStacks.add(stack);
+        }
+        this.displayStacks = displayStacks;
     }
 
     /**
@@ -193,6 +258,18 @@ public class ConglomerateOfItems
     public ConglomerateOfItems add(RegistryDependentEntry entry)
     {
         conglomerate.add(entry);
+        return this;
+    }
+
+    /**
+     * Add an ExpandableSlot to the conglomerate.
+     * Shown as a single slot, which expands into all of its items when clicked
+     *
+     * @since 7.0
+     */
+    public ConglomerateOfItems add(ExpandableSlot slot)
+    {
+        conglomerate.add(slot);
         return this;
     }
 

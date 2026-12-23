@@ -3,6 +3,7 @@ package net.mcexpanded.fancytabsections.Section;
 import net.mcexpanded.fancytabsections.FTSInternal;
 import net.mcexpanded.fancytabsections.creativetab.BannerRenderer;
 import net.mcexpanded.fancytabsections.creativetab.ConglomerateOfItems;
+import net.mcexpanded.fancytabsections.creativetab.ExpandableSlot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -149,6 +150,18 @@ public interface Section<T extends Section<T>>
     default T add(ConglomerateOfItems.RegistryDependentEntry entry)
     {
         items().add(entry);
+        return (T) this;
+    }
+
+    /**
+     * Adds a single slot, which expands into all of its items when clicked
+     *
+     * @since 7.0
+     */
+    @SuppressWarnings("unchecked")
+    default T add(ExpandableSlot slot)
+    {
+        items().add(slot);
         return (T) this;
     }
 

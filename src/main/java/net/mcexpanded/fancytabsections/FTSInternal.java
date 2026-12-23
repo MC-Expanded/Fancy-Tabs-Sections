@@ -4,7 +4,9 @@ import net.mcexpanded.fancytabsections.Section.Section;
 import net.mcexpanded.fancytabsections.Section.SectionColored;
 import net.mcexpanded.fancytabsections.Section.StickySection;
 import net.mcexpanded.fancytabsections.creativetab.BannerRenderer;
+import net.mcexpanded.fancytabsections.creativetab.ExpandableSlot;
 import net.mcexpanded.fancytabsections.mixin.CreativeModeTabAccessor;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -19,6 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackLinkedSet;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -32,6 +35,7 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.event.DefaultDataComponentsBoundEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -77,6 +81,21 @@ public class FTSInternal
             else
                 Minecraft.getInstance().getSoundManager().play(
                         SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.BAMBOO_WOOD_BUTTON_CLICK_OFF), 1f, 1F));
+        }
+
+        /**
+         * Plays the sound of an ExpandableSlot being expanded or closed
+         *
+         * @since 7.0
+         */
+        public static void playExpandableSlotSound(boolean expanded)
+        {
+            if (expanded)
+                Minecraft.getInstance().getSoundManager().play(
+                        SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.CHERRY_WOOD_BUTTON_CLICK_ON), 1f, 1F));
+            else
+                Minecraft.getInstance().getSoundManager().play(
+                        SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.CHERRY_WOOD_BUTTON_CLICK_OFF), 1f, 1F));
         }
 
         /**
@@ -164,7 +183,8 @@ public class FTSInternal
             if (isCollapsed(section))
                 continue;
 
-            stacksToDisplay.addAll(section.items().getStacks());
+            section.items().updateDisplayStacks();
+            stacksToDisplay.addAll(section.items().getDisplayStacks());
 
             //add empty stacks to fill the entire row before next banner
             int usedInLastRow = stacksToDisplay.size() % 9;
@@ -316,6 +336,44 @@ public class FTSInternal
     }
 
     /**
+     * @return The ExpandableSlot in the given tab which the ItemStack instance is the icon or an expanded entry of, or null
+     *
+     * @since 7.0
+     */
+    public static ExpandableSlot getExpandableSlot(Identifier tab, ItemStack stack)
+    {
+        if (stack.isEmpty()) return null;
+
+        synchronized (FancyTabSections.REGISTERED_TABS)
+        {
+            for (Section<?> section : FancyTabSections.REGISTERED_TABS.getOrDefault(tab, List.of()))
+            {
+                ExpandableSlot slot = section.items().getExpandableSlot(stack);
+                if (slot != null) return slot;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Replaces the tooltip of expandable slots
+     *
+     * @since 7.0
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void itemTooltipEvent(ItemTooltipEvent event)
+    {
+        ExpandableSlot slot = getExpandableSlot(BannerRenderer.CURRENT_TAB, event.getItemStack());
+        if (slot == null) return;
+        if (!slot.isIcon(event.getItemStack())) return;
+
+        String key = slot.expanded ? "gui.fancytabsections.expandable_slot.close" : "gui.fancytabsections.expandable_slot.expand";
+        event.getToolTip().clear();
+        event.getToolTip().add(slot.title());
+        event.getToolTip().add(Component.translatable(key, slot.count()).withStyle(ChatFormatting.GRAY));
+    }
+
+    /**
      * @return The row number of the requested section, or the current row if its banner is stuck to the top.
      * -1 if section was not found in any registered tab
      * @since 4.0
@@ -325,7 +383,7 @@ public class FTSInternal
         int firstRow = getFirstRowForSection(section);
         if (firstRow == -1) return -1;
 
-        int contentRows = isCollapsed(section) ? 0 : (section.items().getStacks().size() + 8) / 9;
+        int contentRows = isCollapsed(section) ? 0 : (section.items().getDisplayStacks().size() + 8) / 9;
 
         int sectionEnd = firstRow + contentRows;
 
@@ -364,7 +422,7 @@ public class FTSInternal
 
                     // Content rows
                     if (!isCollapsed(sectionBeingChecked))
-                        currentRow += (sectionBeingChecked.items().getStacks().size() + 8) / 9;
+                        currentRow += (sectionBeingChecked.items().getDisplayStacks().size() + 8) / 9;
                 }
             }
         }
