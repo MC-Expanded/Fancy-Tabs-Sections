@@ -1,20 +1,29 @@
 package net.mcexpanded.fancytabsections.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.mcexpanded.fancytabsections.FTSInternal;
 import net.mcexpanded.fancytabsections.FancyTabSections;
+import net.mcexpanded.fancytabsections.TabSettings;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackLinkedSet;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-import java.util.List;
+import java.util.Set;
 
 @Mixin(CreativeModeTab.class)
 public class CreativeModeTabMixin
 {
+    @Unique
+    private Set<ItemStack> fts$originalItems = ItemStackLinkedSet.createTypeAndTagSet();
+
     @WrapMethod(method = "buildContents")
     private void fts$buildContents(CreativeModeTab.ItemDisplayParameters parameters, Operation<Void> original)
     {
@@ -22,13 +31,76 @@ public class CreativeModeTabMixin
 
         ResourceLocation rl = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(self);
 
-        if (FancyTabSections.REGISTERED_TABS.containsKey(rl))
+        if (!FancyTabSections.REGISTERED_TABS.containsKey(rl))
         {
-            ((CreativeModeTabAccessor) self).setDisplayItems(List.of(Items.DIAMOND.getDefaultInstance()));
-
-            FTSInternal.applyItems(self);
-        }
-        else
             original.call(parameters);
+            return;
+        }
+
+        //one thread at a time
+        synchronized (this)
+        {
+            FTSInternal.enabledFeatures = parameters.enabledFeatures();
+            fts$originalItems.clear();
+            original.call(parameters);
+            FTSInternal.updateExtraSections(rl, self, fts$originalItems);
+            FTSInternal.applyItems(self);
+
+            //adds the items of the sections to the search
+            self.rebuildSearchTree();
+        }
+    }
+
+    @ModifyArg(
+            method = "buildContents",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraftforge/common/ForgeHooks;onCreativeModeTabBuildContents(Lnet/minecraft/world/item/CreativeModeTab;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/item/CreativeModeTab$DisplayItemsGenerator;Lnet/minecraft/world/item/CreativeModeTab$ItemDisplayParameters;Lnet/minecraft/world/item/CreativeModeTab$Output;)V",
+                    remap = false),
+            index = 2)
+    private CreativeModeTab.DisplayItemsGenerator fts$changeGenerator(CreativeModeTab.DisplayItemsGenerator generator)
+    {
+        ResourceLocation rl = BuiltInRegistries.CREATIVE_MODE_TAB.getKey((CreativeModeTab) (Object) this);
+        if (!FancyTabSections.REGISTERED_TABS.containsKey(rl)) return generator;
+
+        //no original items, only the ones added by the event
+        if (!FancyTabSections.getTabSettings(rl).keepOriginalItems) return (parameters, output) -> {};
+
+        return (parameters, output) -> generator.accept(parameters, (stack, visibility) ->
+        {
+            fts$originalItems.add(stack);
+            output.accept(stack, visibility);
+        });
+    }
+
+    @ModifyReturnValue(method = "getBackgroundLocation", at = @At("RETURN"), remap = false)
+    private ResourceLocation fts$getBackgroundTexture(ResourceLocation original)
+    {
+        TabSettings settings = fts$getSettings();
+        return settings.backgroundTexture == null ? original : settings.backgroundTexture;
+    }
+
+    @ModifyReturnValue(method = "getLabelColor", at = @At("RETURN"), remap = false)
+    private int fts$getLabelColor(int original)
+    {
+        TabSettings settings = fts$getSettings();
+        return settings.titleColor == null ? original : settings.titleColor;
+    }
+
+    @ModifyReturnValue(method = "showTitle", at = @At("RETURN"))
+    private boolean fts$showTitle(boolean original)
+    {
+        return original && fts$getSettings().showTitle;
+    }
+
+    @ModifyReturnValue(method = "isAlignedRight", at = @At("RETURN"))
+    private boolean fts$isAlignedRight(boolean original)
+    {
+        return original || fts$getSettings().alignedRight;
+    }
+
+    @Unique
+    private TabSettings fts$getSettings()
+    {
+        return FancyTabSections.getTabSettings(BuiltInRegistries.CREATIVE_MODE_TAB.getKey((CreativeModeTab) (Object) this));
     }
 }

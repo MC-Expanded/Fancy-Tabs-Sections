@@ -3,12 +3,12 @@ package net.mcexpanded.fancytabsections.Section;
 import net.mcexpanded.fancytabsections.FTSInternal;
 import net.mcexpanded.fancytabsections.creativetab.BannerRenderer;
 import net.mcexpanded.fancytabsections.creativetab.ConglomerateOfItems;
+import net.mcexpanded.fancytabsections.creativetab.ExpandableSlot;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -16,7 +16,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
-import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
 
 import java.util.List;
@@ -30,6 +29,26 @@ public interface Section<T extends Section<T>>
     ResourceLocation id();
 
     default boolean collapsible()
+    {
+        return true;
+    }
+
+    /**
+     * @return Whether this section starts collapsed, until the player expands it
+     *
+     * @since 7.0
+     */
+    default boolean collapsedByDefault()
+    {
+        return false;
+    }
+
+    /**
+     * @return Whether this section is shown on the Section Index
+     *
+     * @since 7.0
+     */
+    default boolean showInIndex()
     {
         return true;
     }
@@ -131,16 +150,22 @@ public interface Section<T extends Section<T>>
         return (T) this;
     }
 
+    /**
+     * Adds a single slot, which expands into all of its items when clicked
+     *
+     * @since 7.0
+     */
+    @SuppressWarnings("unchecked")
+    default T add(ExpandableSlot slot)
+    {
+        items().add(slot);
+        return (T) this;
+    }
+
     @SuppressWarnings("unchecked")
     default T addItemTag(TagKey<Item> tag)
     {
-        add((registry) ->
-                registry.lookup(Registries.ITEM)
-                        .map(lookup -> lookup.get(tag)
-                                .map(named -> named.stream()
-                                        .map(holder -> holder.value().getDefaultInstance()).toList()
-                                ).orElse(List.of()))
-                        .orElseGet(List::of));
+        items().addItemTag(tag);
         return (T) this;
     }
 

@@ -29,6 +29,8 @@ public abstract class AbstractSectionWithTitle<T extends AbstractSectionWithTitl
     boolean centered = false;
     boolean collapsible = true;
     boolean sticky = true;
+    boolean showInIndex = true;
+    boolean collapsedByDefault = false;
     Function<RegistryAccess, ItemStack> displayItemFunction = null;
     ItemStack displayItem = null;
     Runnable onRender = () ->
@@ -56,6 +58,7 @@ public abstract class AbstractSectionWithTitle<T extends AbstractSectionWithTitl
     public void renderTitle(GuiGraphics guiGraphics, Font font, int topLeftX, int topLeftY)
     {
         if (!renderTitle) return;
+        if (title == null) return;
         topLeftX += titleOffsetX;
         topLeftY += titleOffsetY;
 
@@ -221,6 +224,31 @@ public abstract class AbstractSectionWithTitle<T extends AbstractSectionWithTitl
     }
 
     /**
+     * Sets whether this section starts collapsed, until the player expands it.
+     * Has no effect if the section is not collapsible
+     *
+     * @since 7.0
+     */
+    @SuppressWarnings("unchecked")
+    public T setCollapsedByDefault(boolean collapsedByDefault)
+    {
+        this.collapsedByDefault = collapsedByDefault;
+        return (T) this;
+    }
+
+    /**
+     * Sets whether this section is shown on the Section Index
+     *
+     * @since 7.0
+     */
+    @SuppressWarnings("unchecked")
+    public T setShowInIndex(boolean showInIndex)
+    {
+        this.showInIndex = showInIndex;
+        return (T) this;
+    }
+
+    /**
      * Runs code each time {@link Section#render(GuiGraphics, Font, int, int)} is called for this Section.
      *
      * @since 5.0
@@ -266,6 +294,18 @@ public abstract class AbstractSectionWithTitle<T extends AbstractSectionWithTitl
     public boolean collapsible()
     {
         return collapsible;
+    }
+
+    @Override
+    public boolean collapsedByDefault()
+    {
+        return collapsedByDefault;
+    }
+
+    @Override
+    public boolean showInIndex()
+    {
+        return showInIndex;
     }
 
     @Override
