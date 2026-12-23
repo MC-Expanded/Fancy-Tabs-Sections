@@ -120,13 +120,16 @@ public class ExpandableSlot
             if (!stack.isEmpty())
                 entries.add(stack.copy());
 
-        ItemStack icon = ItemStack.EMPTY;
+        ItemStack icon = null;
         if (iconSupplier != null)
-            icon = iconSupplier.get().copy();
-        if (icon.isEmpty() && !entries.isEmpty())
-            icon = entries.getFirst().copy();
+            icon = iconSupplier.get();
+        //first item if there is no icon
+        if ((icon == null || icon.isEmpty()) && !entries.isEmpty())
+            icon = entries.getFirst();
+        if (icon == null)
+            icon = ItemStack.EMPTY;
 
-        this.icon = icon;
+        this.icon = icon.copy();
         this.entries = entries;
     }
 }

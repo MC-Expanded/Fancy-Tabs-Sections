@@ -1,6 +1,9 @@
 package net.mcexpanded.fancytabsections.creativetab;
 
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
@@ -71,64 +74,14 @@ public class ConglomerateOfItems
 
         for (Object o : conglomerate)
         {
-            if (o instanceof ExpandableSlot slot)
+            //skips items which fail to load
+            try
             {
-                slot.resolveStacks(registryAccess);
-                resolved.add(slot);
-                continue;
+                resolve(o, registryAccess, resolved);
             }
-
-            if (o instanceof ItemStack i)
+            catch (Exception e)
             {
-                resolved.add(i);
-                continue;
-            }
-
-            if (o instanceof Item i)
-            {
-                resolved.add(i.getDefaultInstance());
-                continue;
-            }
-
-            if (o instanceof DeferredItem<?> i)
-            {
-                resolved.add(i.toStack());
-                continue;
-            }
-
-            if (o instanceof ItemLike i)
-            {
-                resolved.add(i.asItem().getDefaultInstance());
-                continue;
-            }
-
-            if (o instanceof DeferredRegister.Items i)
-            {
-                resolved.addAll(i.getEntries().stream().map(
-                        holder -> holder.getDelegate().value().getDefaultInstance()).toList());
-            }
-
-            if (o instanceof Supplier<?> supplier)
-            {
-                if (supplier.get() instanceof ItemStack is)
-                {
-                    resolved.add(is);
-                }
-            }
-
-            if (o instanceof List<?> list)
-            {
-                if (list.stream().allMatch(ItemStack.class::isInstance))
-                {
-                    @SuppressWarnings("unchecked")
-                    List<ItemStack> itemStacks = (List<ItemStack>) list;
-                    resolved.addAll(itemStacks);
-                }
-            }
-
-            if (o instanceof RegistryDependentEntry entry)
-            {
-                resolved.addAll(entry.add(registryAccess));
+                LogUtils.getLogger().error("Skipped an item of a creative tab section which failed to load", e);
             }
         }
 
@@ -145,6 +98,69 @@ public class ConglomerateOfItems
         this.resolved = resolved;
         this.stacks = stacks;
         updateDisplayStacks();
+    }
+
+    private static void resolve(Object o, RegistryAccess registryAccess, List<Object> resolved)
+    {
+        if (o instanceof ExpandableSlot slot)
+        {
+            slot.resolveStacks(registryAccess);
+            resolved.add(slot);
+            return;
+        }
+
+        if (o instanceof ItemStack i)
+        {
+            resolved.add(i);
+            return;
+        }
+
+        if (o instanceof Item i)
+        {
+            resolved.add(i.getDefaultInstance());
+            return;
+        }
+
+        if (o instanceof DeferredItem<?> i)
+        {
+            resolved.add(i.toStack());
+            return;
+        }
+
+        if (o instanceof ItemLike i)
+        {
+            resolved.add(i.asItem().getDefaultInstance());
+            return;
+        }
+
+        if (o instanceof DeferredRegister.Items i)
+        {
+            resolved.addAll(i.getEntries().stream().map(
+                    holder -> holder.getDelegate().value().getDefaultInstance()).toList());
+        }
+
+        if (o instanceof Supplier<?> supplier)
+        {
+            if (supplier.get() instanceof ItemStack is)
+            {
+                resolved.add(is);
+            }
+        }
+
+        if (o instanceof List<?> list)
+        {
+            if (list.stream().allMatch(ItemStack.class::isInstance))
+            {
+                @SuppressWarnings("unchecked")
+                List<ItemStack> itemStacks = (List<ItemStack>) list;
+                resolved.addAll(itemStacks);
+            }
+        }
+
+        if (o instanceof RegistryDependentEntry entry)
+        {
+            resolved.addAll(entry.add(registryAccess));
+        }
     }
 
     /**
@@ -259,6 +275,23 @@ public class ConglomerateOfItems
     {
         conglomerate.add(entry);
         return this;
+    }
+
+    /**
+     * Add all the items of an item tag to the conglomerate.
+     * If the tag doesn't exist or has no items, none are added
+     *
+     * @since 7.0
+     */
+    public ConglomerateOfItems addItemTag(TagKey<Item> tag)
+    {
+        return add((registry) ->
+                registry.lookup(Registries.ITEM)
+                        .map(lookup -> lookup.get(tag)
+                                .map(named -> named.stream()
+                                        .map(holder -> holder.value().getDefaultInstance()).toList()
+                                ).orElse(List.of()))
+                        .orElseGet(List::of));
     }
 
     /**

@@ -269,11 +269,7 @@ public class FTSExampleMod
                         //custom icon and title, with all items from the minecraft:wool tag
                         .add(new ExpandableSlot(
                                 ConglomerateOfItems.create()
-                                        .add((registry) -> registry.lookupOrThrow(Registries.ITEM)
-                                                .get(ItemTags.WOOL)
-                                                .map(named -> named.stream()
-                                                        .map(holder -> holder.value().getDefaultInstance()).toList())
-                                                .orElse(List.of())))
+                                        .addItemTag(ItemTags.WOOL))
                                 .setIcon(Items.SHEARS::getDefaultInstance)
                                 .setTitle(Component.translatable("gui.fancytabsections.expandable_slot.wool")))
                         .add(Items.STRING)

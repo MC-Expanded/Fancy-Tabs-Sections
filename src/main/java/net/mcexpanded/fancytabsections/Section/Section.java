@@ -10,7 +10,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -168,13 +167,7 @@ public interface Section<T extends Section<T>>
     @SuppressWarnings("unchecked")
     default T addItemTag(TagKey<Item> tag)
     {
-        add((registry) ->
-                registry.lookup(Registries.ITEM)
-                        .map(lookup -> lookup.get(tag)
-                                .map(named -> named.stream()
-                                        .map(holder -> holder.value().getDefaultInstance()).toList()
-                                ).orElse(List.of()))
-                        .orElseGet(List::of));
+        items().addItemTag(tag);
         return (T) this;
     }
 

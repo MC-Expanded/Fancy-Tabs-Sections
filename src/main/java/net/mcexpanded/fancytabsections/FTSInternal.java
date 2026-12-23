@@ -1,5 +1,6 @@
 package net.mcexpanded.fancytabsections;
 
+import com.mojang.logging.LogUtils;
 import net.mcexpanded.fancytabsections.Section.Section;
 import net.mcexpanded.fancytabsections.Section.SectionColored;
 import net.mcexpanded.fancytabsections.Section.StickySection;
@@ -40,6 +41,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
@@ -124,10 +126,10 @@ public class FTSInternal
             ClientPacketListener connection = minecraft.player.connection;
             RegistryAccess registryAccess = connection.registryAccess();
 
-            for (Section<?> section : sections)
+            synchronized (FancyTabSections.REGISTERED_TABS)
             {
-                section.items().resolveStacks(registryAccess);
-                section.onReload(registryAccess);
+                for (Section<?> section : sections)
+                    reloadSection(section, registryAccess);
             }
 
             CreativeModeTab.ItemDisplayParameters parameters = new CreativeModeTab.ItemDisplayParameters(
@@ -203,9 +205,9 @@ public class FTSInternal
         ((CreativeModeTabAccessor) tab).setDisplayItemsSearchTab(stacksToSearch);
     }
 
-    static final Map<Identifier, Section<?>> ORIGINAL_SECTIONS = new HashMap<>();
-    static final Map<Identifier, Section<?>> OTHER_SECTIONS = new HashMap<>();
-    static final Map<Identifier, Set<ItemStack>> SEARCH_ONLY_ITEMS = new HashMap<>();
+    static final Map<Identifier, Section<?>> ORIGINAL_SECTIONS = new ConcurrentHashMap<>();
+    static final Map<Identifier, Section<?>> OTHER_SECTIONS = new ConcurrentHashMap<>();
+    static final Map<Identifier, Set<ItemStack>> SEARCH_ONLY_ITEMS = new ConcurrentHashMap<>();
 
     /**
      * Updates the sections with the original items of the tab, and the items added by other mods.
@@ -231,7 +233,8 @@ public class FTSInternal
 
         synchronized (FancyTabSections.REGISTERED_TABS)
         {
-            List<Section<?>> sections = FancyTabSections.REGISTERED_TABS.get(rl);
+            //edits a copy, the current list might be rendering
+            List<Section<?>> sections = new ArrayList<>(FancyTabSections.REGISTERED_TABS.get(rl));
             sections.remove(originalSection);
             sections.remove(otherSection);
 
@@ -269,6 +272,7 @@ public class FTSInternal
                 sections.addFirst(originalSection);
             if (!other.isEmpty())
                 sections.addLast(otherSection);
+            FancyTabSections.REGISTERED_TABS.put(rl, sections);
         }
     }
 
@@ -327,12 +331,23 @@ public class FTSInternal
         {
             //for each section in that tab
             for (Section<?> section : sections)
-            {
-                //resolve stacks from conglomerate
-                section.items().resolveStacks(registryAccess);
-                section.onReload(registryAccess);
-            }
+                reloadSection(section, registryAccess);
         });
+    }
+
+    static void reloadSection(Section<?> section, RegistryAccess registryAccess)
+    {
+        //resolve stacks from conglomerate
+        section.items().resolveStacks(registryAccess);
+
+        try
+        {
+            section.onReload(registryAccess);
+        }
+        catch (Exception e)
+        {
+            LogUtils.getLogger().error("Failed to reload creative tab section {}", section.id(), e);
+        }
     }
 
     /**
@@ -435,12 +450,12 @@ public class FTSInternal
      *
      * @since 4.0
      */
-    public static final Set<Section<?>> COLLAPSED = new HashSet<>();
+    public static final Set<Section<?>> COLLAPSED = ConcurrentHashMap.newKeySet();
 
     /**
      * Contains all sections which already had their saved collapsed state loaded
      */
-    static final Set<Section<?>> LOADED = Collections.newSetFromMap(new IdentityHashMap<>());
+    static final Set<Section<?>> LOADED = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 
     /**
      * Sets the section to the state saved by the player, or to its default if there is none

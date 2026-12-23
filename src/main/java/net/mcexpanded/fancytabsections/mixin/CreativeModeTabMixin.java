@@ -31,11 +31,17 @@ public class CreativeModeTabMixin
 
         Identifier rl = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(self);
 
-        fts$originalItems.clear();
-        original.call(parameters);
-
-        if (FancyTabSections.REGISTERED_TABS.containsKey(rl))
+        if (!FancyTabSections.REGISTERED_TABS.containsKey(rl))
         {
+            original.call(parameters);
+            return;
+        }
+
+        //one thread at a time
+        synchronized (this)
+        {
+            fts$originalItems.clear();
+            original.call(parameters);
             FTSInternal.updateExtraSections(rl, self, fts$originalItems);
             FTSInternal.applyItems(self);
         }

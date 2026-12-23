@@ -54,6 +54,7 @@ public abstract class AbstractSectionWithTitle<T extends AbstractSectionWithTitl
     public void renderTitle(GuiGraphicsExtractor guiGraphics, Font font, int topLeftX, int topLeftY)
     {
         if (!renderTitle) return;
+        if (title == null) return;
         topLeftX += titleOffsetX;
         topLeftY += titleOffsetY;
 
