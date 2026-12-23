@@ -59,6 +59,9 @@ public final class IndexPanel
     private static float animFrom;
     private static float animTo;
 
+    private static Section<?> jumpedSection = null;
+    private static int jumpedRow;
+
     /**
      * @return The sections to show on the index of the given tab, or an empty list if its index is disabled
      * @since 7.0
@@ -162,6 +165,27 @@ public final class IndexPanel
         animFrom = currentScrollOffs;
         animTo = Math.clamp(row / (float) rows, 0f, 1f);
         animStart = System.currentTimeMillis();
+
+        jumpedSection = section;
+        jumpedRow = Math.min(row, rows);
+    }
+
+    /**
+     * @return The last clicked section while still scrolled to it, otherwise the last section which starts at or above the current row
+     */
+    private static Section<?> getCurrentSection(List<Section<?>> sections)
+    {
+        //not animating and scrolled away
+        if (animStart < 0 && BannerRenderer.CURRENT_ROW != jumpedRow)
+            jumpedSection = null;
+
+        if (jumpedSection != null && sections.contains(jumpedSection)) return jumpedSection;
+
+        Section<?> current = null;
+        for (Section<?> section : sections)
+            if (FTSInternal.getFirstRowForSection(section) <= BannerRenderer.CURRENT_ROW)
+                current = section;
+        return current;
     }
 
     public static void render(CreativeModeInventoryScreen screen, GuiGraphicsExtractor g, List<Section<?>> sections, int mouseX, int mouseY)
@@ -182,6 +206,7 @@ public final class IndexPanel
         //drawRaisedBox(g, px, py, PANEL_W, h);
 
         Component hoveredTitle = null;
+        Section<?> currentSection = getCurrentSection(sections);
 
         int slotHeight = ICON + GAP;
         int start = Math.max(0, (int) panelScroll / slotHeight);
@@ -220,6 +245,10 @@ public final class IndexPanel
 
             Section<?> section = sections.get(sectionIndex);
             ItemStack icon = section.icon();
+
+            //current section
+            if (section == currentSection)
+                g.outline(ix, iy, ICON, ICON, 0xFFFFD83D);
 
             g.item(icon, ix + 1, iy + 1);
             g.itemDecorations(Minecraft.getInstance().font, icon, ix + 1, iy + 1);

@@ -138,11 +138,14 @@ public abstract class CreativeModeInventoryScreenMixin
                         sections.stream().filter(Section::collapsible).forEach(o -> FTSInternal.expand(o, o.equals(section)));
                     else
                         sections.stream().filter(Section::collapsible).forEach(o -> FTSInternal.collapse(o, o.equals(section)));
+
+                    FTSInternal.saveCollapsed(sections.stream().filter(Section::collapsible).toList());
                 }
                 //toggle clicked
                 else
                 {
                     FTSInternal.toggle(section);
+                    FTSInternal.saveCollapsed(List.of(section));
                 }
 
                 //refresh tab

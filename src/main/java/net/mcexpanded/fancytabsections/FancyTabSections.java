@@ -7,6 +7,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 import java.util.ArrayList;
@@ -113,6 +114,19 @@ public class FancyTabSections
     public static TabSettings getTabSettings(Identifier tab)
     {
         return TAB_SETTINGS.getOrDefault(tab, new TabSettings());
+    }
+
+    /**
+     * Reloads the items of every section in the given tab, and updates the search.
+     * Only needed when the items change while in a world, as they are already reloaded on world join and /reload.
+     * Does nothing on the server, or if not in a world
+     *
+     * @since 7.0
+     */
+    public static void refreshTab(Identifier tab)
+    {
+        if (FMLEnvironment.getDist().isClient())
+            FTSInternal.Client.refreshTab(tab);
     }
 
     /**

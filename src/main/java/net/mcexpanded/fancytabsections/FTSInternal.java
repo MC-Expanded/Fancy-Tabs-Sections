@@ -5,6 +5,7 @@ import net.mcexpanded.fancytabsections.Section.StickySection;
 import net.mcexpanded.fancytabsections.creativetab.BannerRenderer;
 import net.mcexpanded.fancytabsections.mixin.CreativeModeTabAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -12,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackLinkedSet;
 import net.minecraft.world.item.Items;
@@ -24,6 +26,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.client.CreativeModeTabSearchRegistry;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.event.DefaultDataComponentsBoundEvent;
@@ -73,6 +76,59 @@ public class FTSInternal
             else
                 Minecraft.getInstance().getSoundManager().play(
                         SimpleSoundInstance.forUI(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.BAMBOO_WOOD_BUTTON_CLICK_OFF), 1f, 1F));
+        }
+
+        /**
+         * Reloads the items of the given CreativeModeTab, and the search tabs
+         *
+         * @since 7.0
+         */
+        static void refreshTab(Identifier tab)
+        {
+            Minecraft minecraft = Minecraft.getInstance();
+            //run on the client thread
+            if (!minecraft.isSameThread())
+            {
+                minecraft.execute(() -> refreshTab(tab));
+                return;
+            }
+
+            if (minecraft.player == null) return;
+
+            List<Section<?>> sections = FancyTabSections.REGISTERED_TABS.get(tab);
+            if (sections == null) return;
+
+            CreativeModeTab creativeTab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(tab);
+            if (creativeTab == null) return;
+
+            ClientPacketListener connection = minecraft.player.connection;
+            RegistryAccess registryAccess = connection.registryAccess();
+
+            for (Section<?> section : sections)
+            {
+                section.items().resolveStacks(registryAccess);
+                section.onReload(registryAccess);
+            }
+            FTSInternal.applyItems(creativeTab);
+
+            //rebuild search tabs
+            CreativeModeTab.ItemDisplayParameters parameters = new CreativeModeTab.ItemDisplayParameters(
+                    connection.enabledFeatures(),
+                    minecraft.player.canUseGameMasterBlocks() && minecraft.options.operatorItemsTab().get(),
+                    registryAccess);
+
+            for (CreativeModeTab searchTab : CreativeModeTabs.allTabs())
+            {
+                if (searchTab.hasSearchBar())
+                {
+                    searchTab.buildContents(parameters);
+                    List<ItemStack> stacks = List.copyOf(searchTab.getDisplayItems());
+                    connection.searchTrees().updateCreativeTooltips(registryAccess, stacks, CreativeModeTabSearchRegistry.getNameSearchKey(searchTab));
+                    connection.searchTrees().updateCreativeTags(stacks, CreativeModeTabSearchRegistry.getTagSearchKey(searchTab));
+                }
+            }
+
+            BannerRenderer.CURRENT_TAB = null;
         }
     }
 
@@ -243,11 +299,65 @@ public class FTSInternal
     public static final Set<Section<?>> COLLAPSED = new HashSet<>();
 
     /**
+     * Contains all sections which already had their saved collapsed state loaded
+     */
+    static final Set<Section<?>> LOADED = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    /**
+     * Sets the section to the state saved by the player, or to its default if there is none
+     */
+    static void loadCollapsed(Section<?> section)
+    {
+        if (!FTSConfig.SPEC.isLoaded()) return;
+        if (!section.collapsible()) return;
+        if (!LOADED.add(section)) return;
+
+        String id = section.id().toString();
+
+        if (section.collapsedByDefault() || FTSConfig.COLLAPSED_SECTIONS.get().contains(id))
+            COLLAPSED.add(section);
+
+        if (FTSConfig.EXPANDED_SECTIONS.get().contains(id))
+            COLLAPSED.removeIf(o -> o.equals(section));
+    }
+
+    /**
+     * Saves the collapsed state of the given sections to the client config
+     *
+     * @since 7.0
+     */
+    public static void saveCollapsed(List<Section<?>> sections)
+    {
+        if (!FTSConfig.SPEC.isLoaded()) return;
+
+        List<String> collapsed = new ArrayList<>(FTSConfig.COLLAPSED_SECTIONS.get());
+        List<String> expanded = new ArrayList<>(FTSConfig.EXPANDED_SECTIONS.get());
+
+        for (Section<?> section : sections)
+        {
+            String id = section.id().toString();
+            collapsed.removeIf(o -> o.equals(id));
+            expanded.removeIf(o -> o.equals(id));
+
+            //only sections changed from their default are saved
+            if (isCollapsed(section) && !section.collapsedByDefault())
+                collapsed.add(id);
+            if (!isCollapsed(section) && section.collapsedByDefault())
+                expanded.add(id);
+        }
+
+        FTSConfig.COLLAPSED_SECTIONS.set(collapsed);
+        FTSConfig.EXPANDED_SECTIONS.set(expanded);
+        FTSConfig.SPEC.save();
+    }
+
+    /**
      * @return Whether the requested section is collapsed or not
      * @since 4.0
      */
     public static boolean isCollapsed(Section<?> section)
     {
+        loadCollapsed(section);
         return COLLAPSED.stream().anyMatch(o -> o.equals(section));
     }
 
@@ -271,6 +381,7 @@ public class FTSInternal
      */
     public static void collapse(Section<?> section, boolean playSound)
     {
+        loadCollapsed(section);
         FTSInternal.COLLAPSED.add(section);
 
         if (FMLEnvironment.getDist().isClient() && playSound)
@@ -284,6 +395,7 @@ public class FTSInternal
      */
     public static void expand(Section<?> section, boolean playSound)
     {
+        loadCollapsed(section);
         FTSInternal.COLLAPSED.removeIf(o -> o.equals(section));
 
         if (FMLEnvironment.getDist().isClient() && playSound)

@@ -1,5 +1,7 @@
 {
   "fancytabsections.configuration.index_expanded": "Expanded Index",
+  "fancytabsections.configuration.collapsed_sections": "Collapsed Sections",
+  "fancytabsections.configuration.expanded_sections": "Expanded Sections",
 
   "itemGroup.fancytabsections.fancy_things": "Shiny Things",
   "itemGroup.fancytabsections.dirty_tools": "Dirty Tools",

@@ -30,6 +30,7 @@ public abstract class AbstractSectionWithTitle<T extends AbstractSectionWithTitl
     boolean collapsible = true;
     boolean sticky = true;
     boolean showInIndex = true;
+    boolean collapsedByDefault = false;
     Function<RegistryAccess, ItemStack> displayItemFunction = null;
     ItemStack displayItem = null;
     Runnable onRender = () -> {};
@@ -218,6 +219,19 @@ public abstract class AbstractSectionWithTitle<T extends AbstractSectionWithTitl
     }
 
     /**
+     * Sets whether this section starts collapsed, until the player expands it.
+     * Has no effect if the section is not collapsible
+     *
+     * @since 7.0
+     */
+    @SuppressWarnings("unchecked")
+    public T setCollapsedByDefault(boolean collapsedByDefault)
+    {
+        this.collapsedByDefault = collapsedByDefault;
+        return (T) this;
+    }
+
+    /**
      * Sets whether this section is shown on the Section Index
      *
      * @since 7.0
@@ -275,6 +289,12 @@ public abstract class AbstractSectionWithTitle<T extends AbstractSectionWithTitl
     public boolean collapsible()
     {
         return collapsible;
+    }
+
+    @Override
+    public boolean collapsedByDefault()
+    {
+        return collapsedByDefault;
     }
 
     @Override

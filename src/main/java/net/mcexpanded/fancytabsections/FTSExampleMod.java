@@ -168,6 +168,8 @@ public class FTSExampleMod
                         .setHorizontalSize(160)
                         .setVerticalSize(16)
                         .setTextureOffset(1, 1)
+                        //starts collapsed, until the player expands it
+                        .setCollapsedByDefault(true)
 
                         //adds blocks
                         .add(Blocks.DIRT)

@@ -36,6 +36,16 @@ public interface Section<T extends Section<T>>
     }
 
     /**
+     * @return Whether this section starts collapsed, until the player expands it
+     *
+     * @since 7.0
+     */
+    default boolean collapsedByDefault()
+    {
+        return false;
+    }
+
+    /**
      * @return Whether this section is shown on the Section Index
      *
      * @since 7.0
