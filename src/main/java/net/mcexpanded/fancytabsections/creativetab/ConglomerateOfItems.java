@@ -1,7 +1,10 @@
 package net.mcexpanded.fancytabsections.creativetab;
 
-import net.minecraft.core.HolderLookup;
+import com.mojang.logging.LogUtils;
+import net.mcexpanded.fancytabsections.FTSInternal;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
@@ -20,7 +23,9 @@ import java.util.function.Supplier;
 public class ConglomerateOfItems
 {
     public final List<Object> conglomerate = new ArrayList<>();
-    private final List<ItemStack> stacks = new ArrayList<>();
+    private volatile List<ItemStack> stacks = new ArrayList<>();
+    private volatile List<ItemStack> displayStacks = new ArrayList<>();
+    private volatile List<Object> resolved = new ArrayList<>();
 
     public static ConglomerateOfItems create()
     {
@@ -28,6 +33,8 @@ public class ConglomerateOfItems
     }
 
     /**
+     * @return All the items, including the ones inside an ExpandableSlot
+     *
      * @since 4.0
      */
     public List<ItemStack> getStacks()
@@ -36,67 +43,145 @@ public class ConglomerateOfItems
     }
 
     /**
+     * @return The items currently visible, where an ExpandableSlot only shows its items if expanded
+     *
+     * @since 7.0
+     */
+    public List<ItemStack> getDisplayStacks()
+    {
+        return displayStacks;
+    }
+
+    /**
+     * @return The ExpandableSlot which the given ItemStack instance is the icon or an expanded entry of, or null
+     *
+     * @since 7.0
+     */
+    public ExpandableSlot getExpandableSlot(ItemStack stack)
+    {
+        for (Object o : resolved)
+            if (o instanceof ExpandableSlot slot)
+                if (slot.isIcon(stack) || slot.isExpandedEntry(stack))
+                    return slot;
+        return null;
+    }
+
+    /**
      * @since 4.0
      */
     public void resolveStacks(RegistryAccess registryAccess)
     {
-        stacks.clear();
+        List<Object> resolved = new ArrayList<>();
 
         for (Object o : conglomerate)
         {
-            if (o instanceof ItemStack i)
+            //skips items which fail to load
+            try
             {
-                stacks.add(i);
-                continue;
+                resolve(o, registryAccess, resolved);
             }
-
-            if (o instanceof Item i)
+            catch (Exception e)
             {
-                stacks.add(i.getDefaultInstance());
-                continue;
-            }
-
-            if (o instanceof DeferredItem<?> i)
-            {
-                stacks.add(i.toStack());
-                continue;
-            }
-
-            if (o instanceof ItemLike i)
-            {
-                stacks.add(i.asItem().getDefaultInstance());
-                continue;
-            }
-
-            if (o instanceof DeferredRegister.Items i)
-            {
-                stacks.addAll(i.getEntries().stream().map(
-                        holder -> holder.getDelegate().value().getDefaultInstance()).toList());
-            }
-
-            if (o instanceof Supplier<?> supplier)
-            {
-                if (supplier.get() instanceof ItemStack is)
-                {
-                    stacks.add(is);
-                }
-            }
-
-            if (o instanceof List<?> list)
-            {
-                if (list.stream().allMatch(ItemStack.class::isInstance))
-                {
-                    @SuppressWarnings("unchecked")
-                    List<ItemStack> itemStacks = (List<ItemStack>) list;
-                    stacks.addAll(itemStacks);
-                }
-            }
-
-            if (o instanceof RegistryDependentEntry entry)
-            {
-                stacks.addAll(entry.add(registryAccess));
+                LogUtils.getLogger().error("Skipped an item of a creative tab section which failed to load", e);
             }
         }
+
+        //all items, including the ones inside expandable slots
+        List<ItemStack> stacks = new ArrayList<>();
+        for (Object o : resolved)
+        {
+            if (o instanceof ExpandableSlot slot)
+                stacks.addAll(slot.items.getStacks());
+            if (o instanceof ItemStack stack)
+                stacks.add(stack);
+        }
+
+        this.resolved = resolved;
+        this.stacks = stacks;
+        updateDisplayStacks();
+    }
+
+    private static void resolve(Object o, RegistryAccess registryAccess, List<Object> resolved)
+    {
+        if (o instanceof ExpandableSlot slot)
+        {
+            slot.resolveStacks(registryAccess);
+            resolved.add(slot);
+            return;
+        }
+
+        if (o instanceof ItemStack i)
+        {
+            resolved.add(i);
+            return;
+        }
+
+        if (o instanceof Item i)
+        {
+            resolved.add(i.getDefaultInstance());
+            return;
+        }
+
+        if (o instanceof DeferredItem<?> i)
+        {
+            resolved.add(i.toStack());
+            return;
+        }
+
+        if (o instanceof ItemLike i)
+        {
+            resolved.add(i.asItem().getDefaultInstance());
+            return;
+        }
+
+        if (o instanceof DeferredRegister.Items i)
+        {
+            resolved.addAll(i.getEntries().stream().map(
+                    holder -> holder.getDelegate().value().getDefaultInstance()).toList());
+        }
+
+        if (o instanceof Supplier<?> supplier)
+        {
+            if (supplier.get() instanceof ItemStack is)
+            {
+                resolved.add(is);
+            }
+        }
+
+        if (o instanceof List<?> list)
+        {
+            if (list.stream().allMatch(ItemStack.class::isInstance))
+            {
+                @SuppressWarnings("unchecked")
+                List<ItemStack> itemStacks = (List<ItemStack>) list;
+                resolved.addAll(itemStacks);
+            }
+        }
+
+        if (o instanceof RegistryDependentEntry entry)
+        {
+            resolved.addAll(entry.add(registryAccess));
+        }
+    }
+
+    /**
+     * Updates the visible items, must be called after an ExpandableSlot is expanded or closed
+     *
+     * @since 7.0
+     */
+    public void updateDisplayStacks()
+    {
+        List<ItemStack> displayStacks = new ArrayList<>();
+        for (Object o : resolved)
+        {
+            if (o instanceof ExpandableSlot slot)
+                displayStacks.addAll(slot.getDisplayStacks());
+            if (o instanceof ItemStack stack)
+                displayStacks.add(stack);
+        }
+        //items from disabled experiments
+        displayStacks.removeIf(o -> !o.isItemEnabled(FTSInternal.enabledFeatures));
+        this.displayStacks = displayStacks;
     }
 
     /**
@@ -192,6 +277,35 @@ public class ConglomerateOfItems
     public ConglomerateOfItems add(RegistryDependentEntry entry)
     {
         conglomerate.add(entry);
+        return this;
+    }
+
+    /**
+     * Add all the items of an item tag to the conglomerate.
+     * If the tag doesn't exist or has no items, none are added
+     *
+     * @since 7.0
+     */
+    public ConglomerateOfItems addItemTag(TagKey<Item> tag)
+    {
+        return add((registry) ->
+                registry.lookup(Registries.ITEM)
+                        .map(lookup -> lookup.get(tag)
+                                .map(named -> named.stream()
+                                        .map(holder -> holder.value().getDefaultInstance()).toList()
+                                ).orElse(List.of()))
+                        .orElseGet(List::of));
+    }
+
+    /**
+     * Add an ExpandableSlot to the conglomerate.
+     * Shown as a single slot, which expands into all of its items when clicked
+     *
+     * @since 7.0
+     */
+    public ConglomerateOfItems add(ExpandableSlot slot)
+    {
+        conglomerate.add(slot);
         return this;
     }
 

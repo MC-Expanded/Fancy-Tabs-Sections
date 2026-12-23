@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
  */
 public class SectionAnimatedTextured extends SectionTextured
 {
-    int frames = 0;
+    int frames = 1;
     float frameTimeInMS = 200;
 
     public SectionAnimatedTextured(ResourceLocation id)
@@ -26,13 +26,15 @@ public class SectionAnimatedTextured extends SectionTextured
         int currentFrame = (int) ((currentTimeMs / (long)frameTimeInMS) % frames);
 
         guiGraphics.blit(
-                texture, topLeftX, topLeftY,
+                texture, topLeftX + textureOffsetX, topLeftY + textureOffsetY,
                 horizontalSize, verticalSize,
                 0, currentFrame * verticalSize,
                 horizontalSize, verticalSize,
                 horizontalSize, verticalSize * frames
         );
 
+        onRender.run();
+        onRenderConsumer.accept(this);
         this.renderTitle(guiGraphics, font, topLeftX, topLeftY);
     }
 
@@ -58,13 +60,13 @@ public class SectionAnimatedTextured extends SectionTextured
 
     public SectionAnimatedTextured setFrames(int frames)
     {
-        this.frames = frames;
+        this.frames = Math.max(1, frames);
         return this;
     }
 
     public SectionAnimatedTextured setFrameTimeInMS(float frameTimeInMS)
     {
-        this.frameTimeInMS = frameTimeInMS;
+        this.frameTimeInMS = Math.max(1, frameTimeInMS);
         return this;
     }
 }

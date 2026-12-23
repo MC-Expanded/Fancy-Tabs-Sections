@@ -3,6 +3,7 @@
   "package": "net.mcexpanded.fancytabsections.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "BuildCreativeModeTabContentsEventMixin",
     "CreativeModeTabAccessor",
     "CreativeModeTabMixin"
   ],
@@ -13,6 +14,7 @@
     "requireAnnotations": true
   },
   "client": [
+    "client.AbstractContainerScreenMixin",
     "client.CreativeModeInventoryScreenMixin",
     "client.ItemPickerMenuMixin",
     "client.CustomCreativeSlotMixin"

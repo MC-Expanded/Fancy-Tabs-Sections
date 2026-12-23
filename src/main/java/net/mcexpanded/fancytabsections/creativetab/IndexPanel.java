@@ -2,7 +2,9 @@ package net.mcexpanded.fancytabsections.creativetab;
 
 import net.mcexpanded.fancytabsections.FTSConfig;
 import net.mcexpanded.fancytabsections.FTSInternal;
+import net.mcexpanded.fancytabsections.FancyTabSections;
 import net.mcexpanded.fancytabsections.Section.Section;
+import net.mcexpanded.fancytabsections.TabSettings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -11,6 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -30,19 +33,12 @@ public final class IndexPanel
     private static final int GAP = 2;
     private static final int PANEL_W = 24;
 
-    private static final ResourceLocation TOGGLE_COLLAPSED =
-            ResourceLocation.fromNamespaceAndPath("fancytabsections", "textures/gui/index_panel/toggle_collapsed.png");
-    private static final ResourceLocation TOGGLE_EXPANDED =
-            ResourceLocation.fromNamespaceAndPath("fancytabsections", "textures/gui/index_panel/toggle_expanded.png");
-
-    private static final ResourceLocation INDEX_SLOT = ResourceLocation.fromNamespaceAndPath("fancytabsections", "textures/gui/index_panel/slot_border.png");
-    private static final ResourceLocation INDEX_SLOT_BOTTOM = ResourceLocation.fromNamespaceAndPath("fancytabsections", "textures/gui/index_panel/slot_border_bottom.png");
-    private static final ResourceLocation INDEX_SLOT_TOP = ResourceLocation.fromNamespaceAndPath("fancytabsections", "textures/gui/index_panel/slot_border_top.png");
-
     private static final int TOGGLE_LEFT = 6;
     private static final int TOGGLE_SIZE = 8;
     private static final int TOGGLE_TEXT_GAP = 3;
     private static final int TOGGLE_HIT_PAD = 3;
+
+    private static final int SCROLL_BUTTON_H = 8;
 
     private static final int HOVER = 0x60FFFFFF;
 
@@ -54,9 +50,36 @@ public final class IndexPanel
     private static float animFrom;
     private static float animTo;
 
+    private static Section<?> jumpedSection = null;
+    private static int jumpedRow;
+
+    /**
+     * @return The sections to show on the index of the given tab, or an empty list if its index is disabled
+     * @since 7.0
+     */
+    public static List<Section<?>> getIndexSections(ResourceLocation tab)
+    {
+        if (!FancyTabSections.getTabSettings(tab).showIndex) return List.of();
+
+        List<Section<?>> indexSections = new ArrayList<>();
+        for (Section<?> section : FancyTabSections.REGISTERED_TABS.getOrDefault(tab, List.of()))
+            if (section.showInIndex())
+                indexSections.add(section);
+        return indexSections;
+    }
+
     public static boolean active(List<Section<?>> sections)
     {
         return sections != null && !sections.isEmpty();
+    }
+
+    /**
+     * @return The texture with the given name, from the index folder of the current tab
+     */
+    private static ResourceLocation getTexture(String name)
+    {
+        ResourceLocation folder = FancyTabSections.getTabSettings(BannerRenderer.CURRENT_TAB).indexTexture;
+        return ResourceLocation.fromNamespaceAndPath(folder.getNamespace(), "textures/gui/" + folder.getPath() + "/" + name + ".png");
     }
 
     private static int toggleX(CreativeModeInventoryScreen screen)
@@ -132,7 +155,7 @@ public final class IndexPanel
 
     private static void jumpTo(CreativeModeInventoryScreen screen, Section<?> section, float currentScrollOffs)
     {
-        int row = FTSInternal.getRowForSection(section);
+        int row = FTSInternal.getFirstRowForSection(section);
         if (row == -1) return;
 
         int itemCount = screen.getMenu().items.size();
@@ -142,6 +165,27 @@ public final class IndexPanel
         animFrom = currentScrollOffs;
         animTo = Mth.clamp(row / (float) rows, 0f, 1f);
         animStart = System.currentTimeMillis();
+
+        jumpedSection = section;
+        jumpedRow = Math.min(row, rows);
+    }
+
+    /**
+     * @return The last clicked section while still scrolled to it, otherwise the last section which starts at or above the current row
+     */
+    private static Section<?> getCurrentSection(List<Section<?>> sections)
+    {
+        //not animating and scrolled away
+        if (animStart < 0 && BannerRenderer.CURRENT_ROW != jumpedRow)
+            jumpedSection = null;
+
+        if (jumpedSection != null && sections.contains(jumpedSection)) return jumpedSection;
+
+        Section<?> current = null;
+        for (Section<?> section : sections)
+            if (FTSInternal.getFirstRowForSection(section) <= BannerRenderer.CURRENT_ROW)
+                current = section;
+        return current;
     }
 
     public static void render(CreativeModeInventoryScreen screen, GuiGraphics g, List<Section<?>> sections, int mouseX, int mouseY)
@@ -162,6 +206,9 @@ public final class IndexPanel
         //drawRaisedBox(g, px, py, PANEL_W, h);
 
         Component hoveredTitle = null;
+        int hoveredY = 0;
+        TabSettings settings = FancyTabSections.getTabSettings(BannerRenderer.CURRENT_TAB);
+        Section<?> currentSection = getCurrentSection(sections);
 
         int slotHeight = ICON + GAP;
         int start = Math.max(0, (int) panelScroll / slotHeight);
@@ -181,24 +228,30 @@ public final class IndexPanel
             ResourceLocation rl;
 
             if (i == 0)
-                rl = INDEX_SLOT_TOP;
+                rl = getTexture("slot_border_top");
             else if (i == visible - 1)
-                rl = INDEX_SLOT_BOTTOM;
+                rl = getTexture("slot_border_bottom");
             else
-                rl = INDEX_SLOT;
+                rl = getTexture("slot_border");
 
             g.blit(rl, ix - 3, iy - 3, 24, 24, 24, 24, 24, 24, 24, 24);
 
-            if (hovered)
+            //bottom border when there is only one slot
+            if (visible == 1)
+                g.blit(getTexture("slot_border_bottom"), ix - 3, iy + 9, 0, 12, 24, 12, 24, 24);
+
+            Section<?> section = sections.get(sectionIndex);
+
+            //current section
+            if (section == currentSection)
                 g.fill(
                         ix + 1,
                         iy + 1,
                         ix + ICON - 1,
                         iy + ICON - 1,
-                        HOVER
+                        settings.indexHighlightColor
                 );
 
-            Section<?> section = sections.get(sectionIndex);
             ItemStack icon = section.icon();
 
             g.renderItem(icon, ix + 1, iy + 1);
@@ -212,10 +265,23 @@ public final class IndexPanel
             Component title = section.title();
 
             if (hovered)
+            {
+                hoveredY = iy;
                 hoveredTitle = title == null
                         ? Component.literal(section.id().toString())
                         : title;
+            }
         }
+
+        //hovered outline
+        if (hoveredTitle != null)
+            g.renderOutline(px + (PANEL_W - ICON) / 2, hoveredY, ICON, ICON, settings.indexOutlineColor);
+
+        //scroll buttons
+        if (canScroll(screen, count, true))
+            drawScrollButton(screen, g, count, true, mouseX, mouseY);
+        if (canScroll(screen, count, false))
+            drawScrollButton(screen, g, count, false, mouseX, mouseY);
 
         if (hoveredTitle != null)
         {
@@ -248,20 +314,35 @@ public final class IndexPanel
         int px = panelX(screen);
         int py = panelY(screen);
         int h = panelHeight(screen, count);
+
+        //scroll buttons
+        if (canScroll(screen, count, true) && isInScrollButton(screen, count, true, mouseX, mouseY))
+        {
+            panelScroll = Mth.clamp(panelScroll - (ICON + GAP), 0f, maxScroll(screen, count));
+            return true;
+        }
+        if (canScroll(screen, count, false) && isInScrollButton(screen, count, false, mouseX, mouseY))
+        {
+            panelScroll = Mth.clamp(panelScroll + (ICON + GAP), 0f, maxScroll(screen, count));
+            return true;
+        }
+
         if (h <= 0 || mouseX < px || mouseX >= px + PANEL_W || mouseY < py || mouseY >= py + h)
         {
             cancelAnim();
             return false;
         }
 
-        int i = (int) ((mouseY - (py + 3) + panelScroll) / (ICON + GAP));
-        if (i < 0 || i >= count) return true;
+        int start = (int) panelScroll / (ICON + GAP);
+        int visible = Math.min(6, count - start);
+        int i = (int) ((mouseY - (py + 3)) / (ICON + GAP));
+        if (i < 0 || i >= visible) return true;
 
         int ix = px + (PANEL_W - ICON) / 2;
-        int iy = py + 3 + i * (ICON + GAP) - (int) panelScroll;
+        int iy = py + 3 + i * (ICON + GAP);
         if (mouseX < ix || mouseX >= ix + ICON || mouseY < iy || mouseY >= iy + ICON) return true;
 
-        jumpTo(screen, sections.get(i), scrollOffs);
+        jumpTo(screen, sections.get(start + i), scrollOffs);
         return true;
     }
 
@@ -277,7 +358,7 @@ public final class IndexPanel
         int px = panelX(screen);
         int py = panelY(screen);
         int h = panelHeight(screen, count);
-        if (h <= 0 || mouseX < px || mouseX >= px + PANEL_W || mouseY < py || mouseY >= py + h)
+        if (h <= 0 || mouseX < px || mouseX >= px + PANEL_W || mouseY < py - SCROLL_BUTTON_H || mouseY >= py + h + SCROLL_BUTTON_H)
         {
             cancelAnim();
             return false;
@@ -287,13 +368,45 @@ public final class IndexPanel
         return true;
     }
 
+    private static boolean canScroll(CreativeModeInventoryScreen screen, int count, boolean up)
+    {
+        if (up) return panelScroll >= ICON + GAP;
+        return panelScroll < maxScroll(screen, count);
+    }
+
+    private static int scrollButtonY(CreativeModeInventoryScreen screen, int count, boolean up)
+    {
+        //shares its border with the panel
+        if (up) return panelY(screen) - SCROLL_BUTTON_H + 1;
+        return panelY(screen) + panelHeight(screen, count) - 1;
+    }
+
+    private static boolean isInScrollButton(CreativeModeInventoryScreen screen, int count, boolean up, double mouseX, double mouseY)
+    {
+        int x = panelX(screen);
+        int y = scrollButtonY(screen, count, up);
+        return mouseX >= x && mouseX < x + PANEL_W && mouseY >= y && mouseY < y + SCROLL_BUTTON_H;
+    }
+
+    private static void drawScrollButton(CreativeModeInventoryScreen screen, GuiGraphics g, int count, boolean up, int mouseX, int mouseY)
+    {
+        int x = panelX(screen);
+        int y = scrollButtonY(screen, count, up);
+
+        ResourceLocation texture = up ? getTexture("scroll_up") : getTexture("scroll_down");
+        g.blit(texture, x, y, 0, 0, PANEL_W, SCROLL_BUTTON_H, PANEL_W, SCROLL_BUTTON_H);
+
+        if (isInScrollButton(screen, count, up, mouseX, mouseY))
+            g.fill(x + 1, y + 1, x + PANEL_W - 1, y + SCROLL_BUTTON_H - 1, HOVER);
+    }
+
     private static void drawToggle(CreativeModeInventoryScreen screen, GuiGraphics g, int mouseX, int mouseY)
     {
         int tx = toggleX(screen);
         int ty = toggleY(screen);
         boolean hovered = mouseX >= tx && mouseX < tx + TOGGLE_SIZE && mouseY >= ty && mouseY < ty + TOGGLE_SIZE;
 
-        ResourceLocation texture = FTSConfig.INDEX_EXPANDED.get() ? TOGGLE_EXPANDED : TOGGLE_COLLAPSED;
+        ResourceLocation texture = FTSConfig.INDEX_EXPANDED.get() ? getTexture("toggle_expanded") : getTexture("toggle_collapsed");
         g.blit(texture, tx, ty, 0, 0, TOGGLE_SIZE, TOGGLE_SIZE, TOGGLE_SIZE, TOGGLE_SIZE);
         if (hovered)
         {
