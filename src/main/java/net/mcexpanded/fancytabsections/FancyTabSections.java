@@ -19,6 +19,7 @@ public class FancyTabSections
 {
     public static final String MOD_ID = "fancytabsections";
     public static final Map<Identifier, List<Section<?>>> REGISTERED_TABS = new HashMap<>();
+    public static final Map<Identifier, TabSettings> TAB_SETTINGS = new HashMap<>();
 
     /**
      * An example of an implementation can be found on FTSExampleMod.
@@ -89,6 +90,25 @@ public class FancyTabSections
     public static Supplier<CreativeModeTab> registerCreativeModeTab(IEventBus eventBus, Identifier Identifier, DeferredItem<Item> displayItem)
     {
         return FTSInternal.registerTab(eventBus, Identifier, displayItem::toStack);
+    }
+
+    /**
+     * Sets the TabSettings of the given CreativeModeTab Identifier
+     *
+     * @since 7.0
+     */
+    public static void setTabSettings(Identifier tab, TabSettings settings)
+    {
+        TAB_SETTINGS.put(tab, settings);
+    }
+
+    /**
+     * @return The TabSettings of the given CreativeModeTab Identifier, or the default settings if none were set
+     * @since 7.0
+     */
+    public static TabSettings getTabSettings(Identifier tab)
+    {
+        return TAB_SETTINGS.getOrDefault(tab, new TabSettings());
     }
 
     /**

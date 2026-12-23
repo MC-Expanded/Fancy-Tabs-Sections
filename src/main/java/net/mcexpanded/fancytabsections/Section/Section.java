@@ -36,6 +36,16 @@ public interface Section<T extends Section<T>>
     }
 
     /**
+     * @return Whether this section is shown on the Section Index
+     *
+     * @since 7.0
+     */
+    default boolean showInIndex()
+    {
+        return true;
+    }
+
+    /**
      * @return A display title for this section, or null if it doesn't have one.
      * Lets features that need a human-readable label (e.g. a jump list) work with any
      * Section implementation, without needing to know its concrete type.

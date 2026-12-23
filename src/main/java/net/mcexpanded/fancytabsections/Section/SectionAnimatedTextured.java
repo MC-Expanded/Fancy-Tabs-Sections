@@ -27,13 +27,15 @@ public class SectionAnimatedTextured extends SectionTextured
         int currentFrame = (int) ((currentTimeMs / (long)frameTimeInMS) % frames);
 
         guiGraphics.blit(GuiPipeline.TEXTURED,
-                texture, topLeftX, topLeftY,
+                texture, topLeftX + textureOffsetX, topLeftY + textureOffsetY,
                 0, currentFrame * verticalSize,
                 horizontalSize, verticalSize,
                 horizontalSize, verticalSize,
                 horizontalSize, verticalSize * frames
         );
 
+        onRender.run();
+        onRenderConsumer.accept(this);
         this.renderTitle(guiGraphics, font, topLeftX, topLeftY);
     }
 

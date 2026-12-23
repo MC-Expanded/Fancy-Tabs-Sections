@@ -92,7 +92,7 @@ public class SectionColored implements Section
     @Override
     public void render(GuiGraphicsExtractor guiGraphics, Font font, int topLeftX, int topLeftY)
     {
-
+        delegated.render(guiGraphics, font, topLeftX, topLeftY);
     }
 }
 

@@ -12,7 +12,6 @@ import org.jetbrains.annotations.ApiStatus;
  */
 public class SectionColored extends AbstractSectionWithTitle<SectionColored>
 {
-    boolean collapsible = true;
     int verticalSize = 162;
     int horizontalSize = 18;
     int offsetX = 0;

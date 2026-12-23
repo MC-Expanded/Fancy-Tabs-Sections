@@ -84,6 +84,7 @@ public class FTSInternal
     public static void applyItems(CreativeModeTab tab)
     {
         List<ItemStack> stacksToDisplay = new ArrayList<>();
+        List<ItemStack> stacksToSearch = new ArrayList<>();
 
         List<Section<?>> sections = FancyTabSections.getSections(tab);
 
@@ -95,6 +96,9 @@ public class FTSInternal
             //add empty row for banner
             for (int i = 0; i < 9; i++)
                 stacksToDisplay.add(ItemStack.EMPTY);
+
+            //search includes collapsed sections
+            stacksToSearch.addAll(section.items().getStacks());
 
             //if section is collapsed, don't add items
             if (isCollapsed(section))
@@ -114,7 +118,7 @@ public class FTSInternal
 
         //set searchable items set
         ((CreativeModeTabAccessor) tab).setDisplayItemsSearchTab(
-                stacksToDisplay.stream()
+                stacksToSearch.stream()
                         .filter(s -> !s.isEmpty())
                         .collect(Collectors.toCollection(LinkedHashSet::new))
         );
@@ -192,7 +196,7 @@ public class FTSInternal
                     // if sectionBeingChecked is the section requested
                     if (sectionBeingChecked == section)
                     {
-                        int contentRows = isCollapsed(sectionBeingChecked) ? 0 : (sectionBeingChecked.items().getStacks().size() - 1) / 9 + 1;
+                        int contentRows = isCollapsed(sectionBeingChecked) ? 0 : (sectionBeingChecked.items().getStacks().size() + 8) / 9;
 
                         int sectionEnd = currentRow + contentRows;
 
@@ -212,7 +216,7 @@ public class FTSInternal
 
                     // Content rows
                     if (!isCollapsed(sectionBeingChecked))
-                        currentRow += (sectionBeingChecked.items().getStacks().size() - 1) / 9 + 1;
+                        currentRow += (sectionBeingChecked.items().getStacks().size() + 8) / 9;
                 }
             }
         }

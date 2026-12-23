@@ -1,5 +1,8 @@
 package net.mcexpanded.fancytabsections.mixin.client;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.mcexpanded.fancytabsections.FTSInternal;
 import net.mcexpanded.fancytabsections.FancyTabSections;
 import net.mcexpanded.fancytabsections.creativetab.BannerRenderer;
@@ -7,6 +10,10 @@ import net.mcexpanded.fancytabsections.Section.Section;
 import net.mcexpanded.fancytabsections.creativetab.IndexPanel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ItemTabButton;
+import net.minecraft.client.gui.components.WidgetSprites;
+import net.minecraft.client.gui.components.tabs.Tab;
+import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,6 +43,23 @@ public abstract class CreativeModeInventoryScreenMixin
     @Shadow
     protected abstract void refreshCurrentTabContents(Collection<ItemStack> items);
 
+    @WrapOperation(
+            method = "init",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/components/ItemTabButton;builder(Lnet/minecraft/client/gui/components/tabs/TabManager;Lnet/minecraft/client/gui/components/tabs/Tab;Lnet/minecraft/client/gui/components/WidgetSprites;)Lnet/minecraft/client/gui/components/ItemTabButton$Builder;"))
+    private ItemTabButton.Builder fts$customTabTexture(TabManager tabManager, Tab tab, WidgetSprites sprites, Operation<ItemTabButton.Builder> original, @Local CreativeModeTab creativeTab, @Local String row)
+    {
+        Identifier texture = FancyTabSections.getTabSettings(BuiltInRegistries.CREATIVE_MODE_TAB.getKey(creativeTab)).texture;
+        if (texture == null) return original.call(tabManager, tab, sprites);
+
+        //row is either top or bottom
+        WidgetSprites customSprites = new WidgetSprites(
+                texture.withSuffix("_" + row + "_unselected"),
+                texture.withSuffix("_" + row + "_selected")
+        );
+        return original.call(tabManager, tab, customSprites);
+    }
+
     @Inject(method = "extractBackground", at = @At("TAIL"))
     private void fts$renderBanners(GuiGraphicsExtractor graphics, CallbackInfo ci)
     {
@@ -63,7 +87,9 @@ public abstract class CreativeModeInventoryScreenMixin
                 this.scrollOffs = jumpTo;
                 self.getMenu().scrollTo(jumpTo);
             }
-            IndexPanel.render(self, graphics, sections, mouseX, mouseY);
+            List<Section<?>> indexSections = IndexPanel.getIndexSections(tab);
+            if (IndexPanel.active(indexSections))
+                IndexPanel.render(self, graphics, indexSections, mouseX, mouseY);
         }
     }
 
@@ -80,7 +106,8 @@ public abstract class CreativeModeInventoryScreenMixin
 
         List<Section<?>> sections = FancyTabSections.REGISTERED_TABS.get(tab);
 
-        if (IndexPanel.mouseClicked(self, sections, this.scrollOffs, event.x(), event.y(), event.button()))
+        List<Section<?>> indexSections = IndexPanel.getIndexSections(tab);
+        if (IndexPanel.active(indexSections) && IndexPanel.mouseClicked(self, indexSections, this.scrollOffs, event.x(), event.y(), event.button()))
         {
             cir.setReturnValue(true);
             return;
@@ -132,18 +159,17 @@ public abstract class CreativeModeInventoryScreenMixin
     private int fts$shiftTitleForIndexPanel(int x)
     {
         Identifier tab = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(selectedTab);
-        List<Section<?>> sections = FancyTabSections.REGISTERED_TABS.get(tab);
-        return IndexPanel.active(sections) ? IndexPanel.titleX() : x;
+        return IndexPanel.active(IndexPanel.getIndexSections(tab)) ? IndexPanel.titleX() : x;
     }
 
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void fts$indexPanelScroll(double mouseX, double mouseY, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> cir)
     {
         Identifier tab = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(selectedTab);
-        List<Section<?>> sections = FancyTabSections.REGISTERED_TABS.get(tab);
-        if (sections == null) return;
+        List<Section<?>> indexSections = IndexPanel.getIndexSections(tab);
+        if (!IndexPanel.active(indexSections)) return;
 
-        if (IndexPanel.mouseScrolled((CreativeModeInventoryScreen) (Object) this, sections, mouseX, mouseY, scrollY))
+        if (IndexPanel.mouseScrolled((CreativeModeInventoryScreen) (Object) this, indexSections, mouseX, mouseY, scrollY))
         {
             cir.setReturnValue(true);
         }

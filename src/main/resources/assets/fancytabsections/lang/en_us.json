@@ -14,5 +14,12 @@
   "section.fancytabsections.empty": "Empty Section...",
 
   "section.fancytabsections.very_dirty_tools": "Very Dirty Tools",
-  "section.fancytabsections.decently_dirty_tools": "Decently Dirty Tools"
+  "section.fancytabsections.decently_dirty_tools": "Decently Dirty Tools",
+  "section.fancytabsections.bordered": "Bordered",
+  "section.fancytabsections.shared_texture": "Shared Texture",
+  "section.fancytabsections.raw_texture": "Raw Texture",
+  "section.fancytabsections.fast_animation": "Fast Animation",
+  "section.fancytabsections.custom": "Custom Section",
+  "section.fancytabsections.deprecated_colored": "Deprecated Colored",
+  "section.fancytabsections.deprecated_textured": "Deprecated Textured"
 }

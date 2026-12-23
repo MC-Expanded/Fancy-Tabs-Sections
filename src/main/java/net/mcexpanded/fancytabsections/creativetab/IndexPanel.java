@@ -2,6 +2,7 @@ package net.mcexpanded.fancytabsections.creativetab;
 
 import net.mcexpanded.fancytabsections.FTSConfig;
 import net.mcexpanded.fancytabsections.FTSInternal;
+import net.mcexpanded.fancytabsections.FancyTabSections;
 import net.mcexpanded.fancytabsections.Section.Section;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,6 +13,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -54,6 +56,21 @@ public final class IndexPanel
     private static long animStart = -1;
     private static float animFrom;
     private static float animTo;
+
+    /**
+     * @return The sections to show on the index of the given tab, or an empty list if its index is disabled
+     * @since 7.0
+     */
+    public static List<Section<?>> getIndexSections(Identifier tab)
+    {
+        if (!FancyTabSections.getTabSettings(tab).showIndex) return List.of();
+
+        List<Section<?>> indexSections = new ArrayList<>();
+        for (Section<?> section : FancyTabSections.REGISTERED_TABS.getOrDefault(tab, List.of()))
+            if (section.showInIndex())
+                indexSections.add(section);
+        return indexSections;
+    }
 
     public static boolean active(List<Section<?>> sections)
     {
