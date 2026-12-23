@@ -7,8 +7,8 @@
   "gui.fancytabsections.expandable_slot.close": "%s items, click to close",
   "gui.fancytabsections.expandable_slot.wool": "Wool",
 
-  "itemGroup.fancytabsections.fancy_things": "Shiny Things",
-  "itemGroup.fancytabsections.dirty_tools": "Dirty Tools",
+  "itemGroup.fancytabsections.fancy_things": "Shiny Things (Dev Only)",
+  "itemGroup.fancytabsections.dirty_tools": "Dirty Tools (Dev Only)",
 
   "section.fancytabsections.other": "Other",
 
