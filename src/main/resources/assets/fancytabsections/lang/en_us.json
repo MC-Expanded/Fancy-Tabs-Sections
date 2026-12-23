@@ -1,8 +1,16 @@
 {
   "fancytabsections.configuration.index_expanded": "Expanded Index",
+  "fancytabsections.configuration.collapsed_sections": "Collapsed Sections",
+  "fancytabsections.configuration.expanded_sections": "Expanded Sections",
 
-  "itemGroup.fancytabsections.fancy_things": "Shiny Things",
-  "itemGroup.fancytabsections.dirty_tools": "Dirty Tools",
+  "gui.fancytabsections.expandable_slot.expand": "%s items, click to expand",
+  "gui.fancytabsections.expandable_slot.close": "%s items, click to close",
+  "gui.fancytabsections.expandable_slot.wool": "Wool",
+
+  "itemGroup.fancytabsections.fancy_things": "Shiny Things (Dev Only)",
+  "itemGroup.fancytabsections.dirty_tools": "Dirty Tools (Dev Only)",
+
+  "section.fancytabsections.other": "Other",
 
   "section.fancytabsections.shiny_things": "Shiny Things",
   "section.fancytabsections.pretty_things": "Pretty Things!",
@@ -14,5 +22,15 @@
   "section.fancytabsections.empty": "Empty Section...",
 
   "section.fancytabsections.very_dirty_tools": "Very Dirty Tools",
-  "section.fancytabsections.decently_dirty_tools": "Decently Dirty Tools"
+  "section.fancytabsections.decently_dirty_tools": "Decently Dirty Tools",
+  "section.fancytabsections.added_after": "Added After",
+  "section.fancytabsections.expandable": "Expandable Slots",
+  "section.fancytabsections.more_combat": "More Combat (Dev Only)",
+  "section.fancytabsections.bordered": "Bordered",
+  "section.fancytabsections.shared_texture": "Shared Texture",
+  "section.fancytabsections.raw_texture": "Raw Texture",
+  "section.fancytabsections.fast_animation": "Fast Animation",
+  "section.fancytabsections.custom": "Custom Section",
+  "section.fancytabsections.deprecated_colored": "Deprecated Colored",
+  "section.fancytabsections.deprecated_textured": "Deprecated Textured"
 }

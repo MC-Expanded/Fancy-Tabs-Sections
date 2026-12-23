@@ -7,9 +7,11 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,11 +20,12 @@ import java.util.function.Supplier;
 public class FancyTabSections
 {
     public static final String MOD_ID = "fancytabsections";
-    public static final Map<Identifier, List<Section<?>>> REGISTERED_TABS = new HashMap<>();
+    public static final Map<Identifier, List<Section<?>>> REGISTERED_TABS = Collections.synchronizedMap(new HashMap<>());
+    public static final Map<Identifier, TabSettings> TAB_SETTINGS = Collections.synchronizedMap(new HashMap<>());
 
     /**
      * An example of an implementation can be found on FTSExampleMod.
-     * Check the wiki on GitHub or directly contact me on discord for any questions that the wiki could not answer.
+     * Check the wiki or directly contact me on discord for any questions that the wiki could not answer.
      */
     public FancyTabSections()
     {
@@ -35,7 +38,52 @@ public class FancyTabSections
      */
     public static void addSection(Identifier tab, Section section)
     {
-        REGISTERED_TABS.computeIfAbsent(tab, k -> new ArrayList<>()).add(section);
+        synchronized (REGISTERED_TABS)
+        {
+            REGISTERED_TABS.computeIfAbsent(tab, k -> new ArrayList<>()).add(section);
+        }
+    }
+
+    /**
+     * Adds a new Section to the given CreativeModeTab Identifier, right before the target section.
+     * If the target section is not found, it is added at the end
+     *
+     * @param target The Identifier of the section to add it before
+     *
+     * @since 7.0
+     */
+    public static void addSectionBefore(Identifier tab, Identifier target, Section<?> section)
+    {
+        synchronized (REGISTERED_TABS)
+        {
+            List<Section<?>> sections = REGISTERED_TABS.computeIfAbsent(tab, k -> new ArrayList<>());
+            int index = sections.size();
+            for (int i = 0; i < sections.size(); i++)
+                if (sections.get(i).id().equals(target))
+                    index = i;
+            sections.add(index, section);
+        }
+    }
+
+    /**
+     * Adds a new Section to the given CreativeModeTab Identifier, right after the target section.
+     * If the target section is not found, it is added at the end
+     *
+     * @param target The Identifier of the section to add it after
+     *
+     * @since 7.0
+     */
+    public static void addSectionAfter(Identifier tab, Identifier target, Section<?> section)
+    {
+        synchronized (REGISTERED_TABS)
+        {
+            List<Section<?>> sections = REGISTERED_TABS.computeIfAbsent(tab, k -> new ArrayList<>());
+            int index = sections.size();
+            for (int i = 0; i < sections.size(); i++)
+                if (sections.get(i).id().equals(target))
+                    index = i + 1;
+            sections.add(index, section);
+        }
     }
 
     /**
@@ -92,16 +140,51 @@ public class FancyTabSections
     }
 
     /**
+     * Sets the TabSettings of the given CreativeModeTab Identifier
+     *
+     * @since 7.0
+     */
+    public static void setTabSettings(Identifier tab, TabSettings settings)
+    {
+        TAB_SETTINGS.put(tab, settings);
+    }
+
+    /**
+     * @return The TabSettings of the given CreativeModeTab Identifier, or the default settings if none were set
+     * @since 7.0
+     */
+    public static TabSettings getTabSettings(Identifier tab)
+    {
+        return TAB_SETTINGS.getOrDefault(tab, new TabSettings());
+    }
+
+    /**
+     * Reloads the items of every section in the given tab, and updates the search.
+     * Only needed when the items change while in a world, as they are already reloaded on world join and /reload.
+     * Does nothing on the server, or if not in a world
+     *
+     * @since 7.0
+     */
+    public static void refreshTab(Identifier tab)
+    {
+        if (FMLEnvironment.getDist().isClient())
+            FTSInternal.Client.refreshTab(tab);
+    }
+
+    /**
      * @return A registered section, or null if none were found
      * @since 4.0
      */
     public static Section<?> getSection(Identifier id)
     {
-        for (List<Section<?>> entry : REGISTERED_TABS.values())
-            if (entry != null)
-                for (Section<?> section : entry)
-                    if (section.id().equals(id))
-                        return section;
+        synchronized (REGISTERED_TABS)
+        {
+            for (List<Section<?>> entry : REGISTERED_TABS.values())
+                if (entry != null)
+                    for (Section<?> section : entry)
+                        if (section.id().equals(id))
+                            return section;
+        }
         return null;
     }
 
@@ -131,7 +214,10 @@ public class FancyTabSections
     @Deprecated(forRemoval = true)
     public static void addSection(Identifier tab, net.mcexpanded.fancytabsections.creativetab.Section section)
     {
-        REGISTERED_TABS.computeIfAbsent(tab, k -> new ArrayList<>()).add((Section<?>) section);
+        synchronized (REGISTERED_TABS)
+        {
+            REGISTERED_TABS.computeIfAbsent(tab, k -> new ArrayList<>()).add((Section<?>) section);
+        }
     }
 
     /**
