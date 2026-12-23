@@ -1,8 +1,13 @@
 package net.mcexpanded.fancytabsections;
 
+import net.mcexpanded.fancytabsections.Section.Section;
 import net.mcexpanded.fancytabsections.Section.SectionAnimatedTextured;
 import net.mcexpanded.fancytabsections.Section.SectionColored;
 import net.mcexpanded.fancytabsections.Section.SectionTextured;
+import net.mcexpanded.fancytabsections.creativetab.ConglomerateOfItems;
+import net.mcexpanded.fancytabsections.creativetab.ExpandableSlot;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -12,8 +17,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLLoader;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.jetbrains.annotations.ApiStatus;
@@ -49,6 +56,42 @@ public class FTSExampleMod
         FancyTabSections.registerCreativeModeTab(modEventBus, rl("fancy_things"), Items.DIAMOND);
         //register a second CreativeModeTab
         FancyTabSections.registerCreativeModeTab(modEventBus, rl("dirty_tools"), Items.STONE_AXE);
+
+        //set the settings of an entire CreativeModeTab
+        FancyTabSections.setTabSettings(rl("fancy_things"),
+                new TabSettings()
+                        //custom texture for the button of the tab
+                        //sprites must be placed at [namespace]:textures/gui/sprites/[path]_top_selected.png, _top_unselected, _bottom_selected and _bottom_unselected
+                        .setTexture(rl("creative_tab/fancy_things"))
+        );
+
+        FancyTabSections.setTabSettings(rl("dirty_tools"),
+                new TabSettings()
+                        //hides the section index
+                        .setShowIndex(false)
+                        //color of the title of the tab - ARGB
+                        .setTitleColor(0xFF7A5230)
+                        //this tab always appears after "fancy_things"
+                        .setTabsBefore(rl("fancy_things"))
+        );
+
+        //adds a section to a vanilla tab
+        FancyTabSections.setTabSettings(Identifier.withDefaultNamespace("combat"),
+                new TabSettings()
+                        //keeps the vanilla items in a section at the top
+                        .setKeepOriginalItems(true)
+        );
+        FancyTabSections.addSection(Identifier.withDefaultNamespace("combat"),
+                new SectionColored(rl("more_combat"))
+                        .add(FTSExampleModItems.MISSINGNO)
+        );
+
+        //items added with the event are shown in the "Other" section at the bottom
+        modEventBus.addListener(BuildCreativeModeTabContentsEvent.class, event ->
+        {
+            if (event.getTabKey().identifier().equals(rl("dirty_tools")))
+                event.accept(Items.STICK);
+        });
 
         //register our custom items
         FTSExampleModItems.register(modEventBus);
@@ -100,6 +143,153 @@ public class FTSExampleMod
                         .add(Items.IRON_SWORD)
                         .add(Items.STONE_SHOVEL)
                         .add(Items.STONE_HOE)
+        );
+
+        //a section with a banner that scrolls away with its items
+        FancyTabSections.addSection(rl("dirty_tools"),
+                new SectionColored(rl("not_sticky"))
+                        .setSticky(false)
+                        //sets the title from a String instead of a Component
+                        .setTitle("Not Sticky")
+                        .setBannerColor(0xff4a6b3a)
+
+                        .addItemTag(ItemTags.AXES)
+                        .addItemTag(ItemTags.SHOVELS)
+                        .addItemTag(ItemTags.HOES)
+        );
+
+        //a section with a custom border, smaller banner and moved title
+        FancyTabSections.addSection(rl("dirty_tools"),
+                new SectionColored(rl("bordered"))
+                        .setBannerColor(0xff3b2a1a)
+                        //must be set after the banner color
+                        .setBannerBorderColor(0xffffaa00)
+                        //shrinks the banner by 4 pixels on the left and right, and 2 on the top and bottom
+                        .setOffsetX(4)
+                        .setOffsetY(2)
+                        .setTitleOffset(20, 5)
+                        .setCollapsible(false)
+
+                        //exactly one full row of items
+                        .add(Items.WOODEN_SWORD)
+                        .add(Items.WOODEN_SHOVEL)
+                        .add(Items.WOODEN_PICKAXE)
+                        .add(Items.WOODEN_AXE)
+                        .add(Items.WOODEN_HOE)
+                        .add(Items.FLINT_AND_STEEL)
+                        .add(Items.SHEARS)
+                        .add(Items.FISHING_ROD)
+                        .add(Items.BUCKET)
+        );
+
+        //a section which uses the texture of another section
+        FancyTabSections.addSection(rl("dirty_tools"),
+                new SectionTextured(rl("shared_texture"))
+                        //placed at [namespace]:textures/gui/fancy_tab_section/[path].png
+                        .setTexture(rl("dirt"))
+                        //size and offset of the texture
+                        .setHorizontalSize(160)
+                        .setVerticalSize(16)
+                        .setTextureOffset(1, 1)
+                        //starts collapsed, until the player expands it
+                        .setCollapsedByDefault(true)
+
+                        //adds blocks
+                        .add(Blocks.DIRT)
+                        .add(Blocks.MUD)
+                        .add(Blocks.CLAY)
+        );
+
+        //a section with the full path of the texture, and a title which moves
+        FancyTabSections.addSection(rl("dirty_tools"),
+                new SectionTextured(rl("raw_texture"))
+                        .setTextureRaw(rl("textures/gui/fancy_tab_section/pretty_things.png"))
+                        .setOnRenderConsumer((section) ->
+                        {
+                            //moves the title left and right
+                            section.setTitleOffset(35 + (int) (Math.sin(System.currentTimeMillis() / 500d) * 20), 5);
+                        })
+
+                        //adds every item of a DeferredRegister
+                        .add(FTSExampleModItems.ITEMS)
+        );
+
+        //an animated section, created with all the settings at once
+        FancyTabSections.addSection(rl("dirty_tools"),
+                SectionAnimatedTextured.of(
+                                rl("fast_animation"),
+                                Component.translatable("section.fancytabsections.fast_animation"),
+                                18,
+                                50,
+                                0xFFFFFFFF,
+                                true,
+                                true,
+                                //all the items of the section
+                                ConglomerateOfItems.create()
+                                        .add(Items.GOLDEN_SHOVEL)
+                                        .add(Items.GOLDEN_PICKAXE)
+                                        .add(() -> new ItemStack(Items.GOLD_NUGGET, 32))
+                        )
+                        .setTexture(rl("shiny_things"))
+        );
+
+        //a section which runs code every time it renders
+        SectionColored clock = new SectionColored(rl("clock"));
+        clock.setBannerColor(0xff2a4a6b)
+                .setOnRender(() -> clock.setTitle("Seconds: " + System.currentTimeMillis() / 1000 % 60))
+                .add(Items.CLOCK);
+        FancyTabSections.addSection(rl("dirty_tools"), clock);
+
+        //a section with our own implementation
+        FancyTabSections.addSection(rl("dirty_tools"),
+                new ExampleCustomSection(rl("custom"))
+                        .add(Items.CRAFTING_TABLE)
+                        .add(Items.ANVIL)
+        );
+
+        //a section added right after another one
+        FancyTabSections.addSectionAfter(rl("dirty_tools"), rl("very_dirty_tools"),
+                new SectionColored(rl("added_after"))
+                        .add(Items.ARROW)
+        );
+
+        //a section with slots which expand into several items when clicked
+        FancyTabSections.addSection(rl("dirty_tools"),
+                new SectionColored(rl("expandable"))
+                        .add(Items.STICK)
+                        //shows the first item, and uses its name as the title
+                        .add(new ExpandableSlot(
+                                ConglomerateOfItems.create()
+                                        .add(Items.COPPER_SWORD)
+                                        .add(Items.COPPER_SHOVEL)
+                                        .add(Items.COPPER_PICKAXE)
+                                        .add(Items.COPPER_AXE)
+                                        .add(Items.COPPER_HOE)))
+                        //custom icon and title, with all items from the minecraft:wool tag
+                        .add(new ExpandableSlot(
+                                ConglomerateOfItems.create()
+                                        .addItemTag(ItemTags.WOOL))
+                                .setIcon(Items.SHEARS::getDefaultInstance)
+                                .setTitle(Component.translatable("gui.fancytabsections.expandable_slot.wool")))
+                        .add(Items.STRING)
+        );
+
+        //deprecated sections, only here to test backwards compatibility
+        FancyTabSections.addSection(rl("dirty_tools"),
+                new net.mcexpanded.fancytabsections.creativetab.SectionColored(
+                        rl("deprecated_colored"),
+                        Component.translatable("section.fancytabsections.deprecated_colored"),
+                        0xff6b2a2a,
+                        0xFFFFFFFF,
+                        List.of(Items.STONE_SWORD, Items.STONE_PICKAXE))
+        );
+        FancyTabSections.addSection(rl("dirty_tools"),
+                new net.mcexpanded.fancytabsections.creativetab.SectionTextured(
+                        rl("deprecated_textured"),
+                        Component.translatable("section.fancytabsections.deprecated_textured"),
+                        rl("textures/gui/fancy_tab_section/decently_dirty_tools.png"),
+                        0xFFFFFFFF,
+                        List.of(Items.IRON_SHOVEL, Items.IRON_HOE))
         );
 
         //Add an animated banner section to our second creative mode tab "fancy_things"
@@ -253,6 +443,9 @@ public class FTSExampleMod
         // Yet another section to "fancy_things" consisting of a bunch of tags
         FancyTabSections.addSection(rl("fancy_things"),
                 new SectionColored(rl("secret_things"))
+                        //hides this section from the section index
+                        .setShowInIndex(false)
+
                         .setTextOutline(0xff456456)
                         .addItemTag(ItemTags.LOGS)
                         .addItemTag(ItemTags.PLANKS)
@@ -278,6 +471,43 @@ public class FTSExampleMod
                             return barrier;
                         })
         );
+    }
+
+    /**
+     * Example of our own Section, with only the required methods
+     */
+    public static class ExampleCustomSection implements Section<ExampleCustomSection>
+    {
+        Identifier id;
+        ConglomerateOfItems items = ConglomerateOfItems.create();
+
+        public ExampleCustomSection(Identifier id)
+        {
+            this.id = id;
+        }
+
+        @Override
+        public Identifier id()
+        {
+            return id;
+        }
+
+        @Override
+        public ConglomerateOfItems items()
+        {
+            return items;
+        }
+
+        @Override
+        public void render(GuiGraphicsExtractor guiGraphics, Font font, int topLeftX, int topLeftY)
+        {
+            //left half
+            guiGraphics.fill(topLeftX, topLeftY, topLeftX + 81, topLeftY + 18, 0xff553377);
+            //right half
+            guiGraphics.fill(topLeftX + 81, topLeftY, topLeftX + 162, topLeftY + 18, 0xff335577);
+            //title
+            guiGraphics.text(font, title(), topLeftX + 5, topLeftY + 5, 0xFFFFFFFF, true);
+        }
     }
 
     /**
